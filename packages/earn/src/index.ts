@@ -25,7 +25,12 @@ import {
   type ClaimWithdrawBatchParams,
   claimWithdrawBatch,
 } from "./actions/wallet/claimWithdrawBatch.ts";
-import { type DepositParams, deposit } from "./actions/wallet/deposit.ts";
+import {
+  deposit,
+  type DepositParams,
+  legacyDeposit,
+  type LegacyDepositParams,
+} from "./actions/wallet/deposit.ts";
 import {
   type RequestRedeemParams,
   requestRedeem,
@@ -91,6 +96,7 @@ export const earnWalletActions = () => (client: WalletClient) => ({
   claimWithdrawBatch: (params: ClaimWithdrawBatchParams) =>
     claimWithdrawBatch(client, params),
   deposit: (params: DepositParams) => deposit(client, params),
+  legacyDeposit: (params: LegacyDepositParams) => legacyDeposit(client, params),
   requestRedeem: (params: RequestRedeemParams) => requestRedeem(client, params),
   requestWithdraw: (params: RequestWithdrawParams) =>
     requestWithdraw(client, params),

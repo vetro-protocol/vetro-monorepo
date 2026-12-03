@@ -3,6 +3,7 @@ import { EventEmitter } from "events";
 import { toPromiseEvent } from "to-promise-event";
 import {
   type Address,
+  type Client,
   type TransactionReceipt,
   type WalletClient,
   isAddress,
@@ -16,6 +17,57 @@ import { stakingVaultAbi } from "../../abi/stakingVaultAbi.ts";
 import type { DepositEvents } from "../../types.ts";
 
 export type DepositParams = {
+  address: Address;
+  assets: bigint;
+  receiver: Address;
+};
+
+export const validateDeposit = function ({
+  address,
+  assets,
+  receiver,
+}: DepositParams) {
+  if (!isAddressValid(address)) {
+    return "Invalid StakingVault address";
+  }
+  if (!receiver || !isAddress(receiver)) {
+    return "Invalid receiver address";
+  }
+  if (isAddressEqual(receiver, zeroAddress)) {
+    return "Receiver address cannot be zero address";
+  }
+  if (typeof assets !== "bigint") {
+    return "Assets must be a bigint";
+  }
+  if (assets <= 0n) {
+    return "Assets must be greater than 0";
+  }
+  return undefined;
+};
+
+export const deposit = async function (client: Client, params: DepositParams) {
+  if (!client.account) {
+    throw new Error("Client must have an account");
+  }
+  if (!client.chain) {
+    throw new Error("Chain is not defined on wallet client");
+  }
+  const reason = validateDeposit(params);
+  if (reason) {
+    throw new Error(reason);
+  }
+  const { address, assets, receiver } = params;
+  return writeContract(client, {
+    abi: stakingVaultAbi,
+    account: client.account,
+    address,
+    args: [assets, receiver],
+    chain: client.chain,
+    functionName: "deposit",
+  });
+};
+
+export type LegacyDepositParams = {
   approveAmount?: bigint;
   assets: bigint;
   receiver: Address;
@@ -114,7 +166,10 @@ const canDeposit = function ({
   return { canDeposit: true };
 };
 
-const runDeposit = (walletClient: WalletClient, params: DepositParams) =>
+const runLegacyDeposit = (
+  walletClient: WalletClient,
+  params: LegacyDepositParams,
+) =>
   async function (emitter: EventEmitter<DepositEvents>) {
     const { assets, receiver, token, vaultAddress } = params;
     const approveAmount = params.approveAmount ?? assets;
@@ -220,5 +275,5 @@ const runDeposit = (walletClient: WalletClient, params: DepositParams) =>
     }
   };
 
-export const deposit = (...args: Parameters<typeof runDeposit>) =>
-  toPromiseEvent<DepositEvents>(runDeposit(...args));
+export const legacyDeposit = (...args: Parameters<typeof runLegacyDeposit>) =>
+  toPromiseEvent<DepositEvents>(runLegacyDeposit(...args));
