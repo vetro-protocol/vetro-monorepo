@@ -5,14 +5,17 @@ Vetro Protocol gateway actions for viem clients. Mints pegged tokens (VUSD, vetB
 ## Installation
 
 ```sh
-pnpm add @vetro-protocol/gateway @vetro-protocol/treasury viem viem-erc20
+pnpm add @vetro-protocol/gateway viem
 ```
+
+The example below also uses `viem-erc20` for the allowance and the approval. Install it if you need these steps.
 
 ## Overview
 
 - Two gateways ship by default — the VUSD gateway and the vetBTC gateway — exported as `gateways` (with `address` + `pegBaseSymbol`) and `gatewayAddresses` (just the addresses).
-- `deposit` mints the pegged token: checks the Treasury's `depositActive` flag and the token's maximum deposit; it then runs an allowance + approval if needed and calls `deposit(tokenIn, amountIn, minPeggedTokenOut, receiver)`.
-- Redemptions follow the gateway's two-step flow: `requestRedeem` opens a request, `redeem` checks the Treasury's `withdrawActive` flag and finalises the request once the optional withdrawal delay has elapsed (or immediately if the caller is on the instant-redeem whitelist), and `cancelRedeemRequest` aborts an open request.
+- `deposit` mints the pegged token: it calls `deposit(tokenIn, amountIn, minPeggedTokenOut, receiver)` on the gateway.
+- Redemptions follow the gateway's two-step flow: `requestRedeem` opens a request, `redeem` finalises the request once the optional withdrawal delay has elapsed (or immediately if the caller is on the instant-redeem whitelist), and `cancelRedeemRequest` aborts an open request.
+- Each wallet action validates its params, sends one transaction and returns the hash. The caller does the allowance check and the approval, the on-chain checks with `checkDeposit`, `checkRedeem`, `checkRequestRedeem` and `checkCancelRedeemRequest`, and the wait for the receipt. A flow runner such as `@vetro-protocol/tx-flow` can do these steps.
 - Read actions cover everything a UI needs to drive these flows: previews, fee getters, request lookup, treasury / pegged-token addresses, and withdrawal-delay configuration.
 
 ## Usage
@@ -21,38 +24,53 @@ pnpm add @vetro-protocol/gateway @vetro-protocol/treasury viem viem-erc20
 import { gateways } from "@vetro-protocol/gateway";
 import { deposit, previewDeposit } from "@vetro-protocol/gateway/actions";
 import { createPublicClient, createWalletClient, custom, http } from "viem";
-import { hemi } from "viem/chains";
+import { waitForTransactionReceipt } from "viem/actions";
+import { mainnet } from "viem/chains";
+import { allowance, approve } from "viem-erc20/actions";
 
-const publicClient = createPublicClient({ chain: hemi, transport: http() });
+const publicClient = createPublicClient({ chain: mainnet, transport: http() });
 const walletClient = createWalletClient({
-  chain: hemi,
+  account: "0x...",
+  chain: mainnet,
   transport: custom(window.ethereum),
 });
 
 const vusdGateway = gateways[0]; // VUSD gateway
+const tokenIn = "0x..."; // USDC address
+const amountIn = 1_000_000n; // 1 USDC (6 decimals)
 
-// 1. Quote how much VUSD a USDT deposit would mint.
+// 1. Quote how much VUSD the deposit mints, and keep a 0.5% slippage.
 const expectedOut = await previewDeposit(publicClient, {
   address: vusdGateway.address,
-  amountIn: 1_000_000n, // 1 USDT (6 decimals)
-  tokenIn: "0x...", // USDT address
+  amountIn,
+  tokenIn,
 });
+const minPeggedTokenOut = (expectedOut * 995n) / 1000n;
 
-// 2. Deposit (approval handled automatically).
-const { emitter, promise } = deposit(walletClient, {
-  amountIn: 1_000_000n,
-  gatewayAddress: vusdGateway.address,
-  minPeggedTokenOut: expectedOut,
-  receiver: "0x...",
-  tokenIn: "0x...",
+// 2. Approve the gateway when the allowance is not enough.
+const current = await allowance(publicClient, {
+  address: tokenIn,
+  owner: walletClient.account.address,
+  spender: vusdGateway.address,
 });
+if (current < amountIn) {
+  const approveHash = await approve(walletClient, {
+    address: tokenIn,
+    amount: amountIn,
+    spender: vusdGateway.address,
+  });
+  await waitForTransactionReceipt(publicClient, { hash: approveHash });
+}
 
-emitter.on("user-signed-deposit", (hash) => console.log("tx hash:", hash));
-emitter.on("deposit-transaction-succeeded", (receipt) =>
-  console.log("minted:", receipt),
-);
-
-await promise;
+// 3. Deposit, then wait for the receipt.
+const hash = await deposit(walletClient, {
+  address: vusdGateway.address,
+  amountIn,
+  minPeggedTokenOut,
+  receiver: walletClient.account.address,
+  tokenIn,
+});
+const receipt = await waitForTransactionReceipt(publicClient, { hash });
 ```
 
 The same actions are also available via `.extend()` factories (`gatewayPublicActions()`, `gatewayWalletActions()`) for callers who prefer viem's extension pattern.
@@ -73,11 +91,17 @@ The same actions are also available via `.extend()` factories (`gatewayPublicAct
   - `previewDeposit(client, { address, amountIn, tokenIn })` — expected pegged-token output for a deposit.
   - `previewRedeem(client, { address, peggedTokenIn, tokenOut })` — expected underlying output for a redeem.
   - `previewWithdraw(client, { address, amountOut, tokenOut })` — pegged-token input required to withdraw an exact `amountOut` of the underlying (inverse of `previewRedeem`, with `redeemFee` applied on-chain).
-- Wallet actions (writes), exported from `/actions`. Each returns `{ emitter, promise }`. `approveAmount` is optional and defaults to the amount of pegged token or `tokenIn` being spent:
-  - `deposit(walletClient, { amountIn, approveAmount?, gatewayAddress, minPeggedTokenOut, receiver, tokenIn })`.
-  - `requestRedeem(walletClient, { approveAmount?, gatewayAddress, peggedTokenAmount })`.
-  - `redeem(walletClient, { approveAmount?, gatewayAddress, minAmountOut, peggedTokenIn, receiver, tokenOut })`.
-  - `cancelRedeemRequest(walletClient, { gatewayAddress })`.
+- Wallet actions (writes), exported from `/actions`. Each one validates its params, throws with the reason when they are not valid or when the client has no account or chain, sends one transaction with `writeContract` and returns the hash:
+  - `deposit(client, { address, amountIn, minPeggedTokenOut, receiver, tokenIn })`
+  - `redeem(client, { address, minAmountOut, peggedTokenIn, receiver, tokenOut })`
+  - `requestRedeem(client, { address, peggedTokenAmount })`
+  - `cancelRedeemRequest(client, { address })`
+- Validators, exported from `/actions`: `validateDeposit(params)`, `validateRedeem(params)`, `validateRequestRedeem(params)`, `validateCancelRedeemRequest(params)`. Each one takes the params of its action and returns the reason string, or `undefined` when the params are valid.
+- On-chain checks, exported from `/actions`. Each one takes a public client and the params of its action. It runs the validator of the action first, and reads the chain only when the params are valid. It returns the reason string, or `undefined` when the action can be sent:
+  - `checkDeposit(client, params)` — the Treasury's `depositActive` flag for `tokenIn`, `amountIn` against `getMaxDeposit`, and `previewDeposit` against `getMaxMint`.
+  - `checkRedeem(client, { account, ...params })` — the Treasury's `withdrawActive` flag for `tokenOut`, and `minAmountOut` against `getMaxWithdraw`. It also checks that `account` can redeem `peggedTokenIn`, as the gateway does: with `withdrawalDelayEnabled` on and `account` not on the instant-redeem whitelist, `account` needs a claimable redeem request (`claimableAt` at or before the latest block) for at least `peggedTokenIn`. It also takes `account`, because the action reads it from the wallet client.
+  - `checkRequestRedeem(client, params)` — the gateway's `withdrawalDelayEnabled` flag. The gateway accepts a request only when the delay is enabled.
+  - `checkCancelRedeemRequest(client, { account, address })` — `account` has an open redeem request (`getRedeemRequest`). It also takes `account`, because the action reads it from the wallet client.
 - Calldata encoders, exported from `/actions`: each returns the calldata of one write without sending anything, so a caller can sign and broadcast it elsewhere, or batch it into a multicall. They do not approve anything.
   - `encodeCancelRedeemRequest()` — `cancelRedeemRequest()`.
   - `encodeDeposit({ amountIn, minPeggedTokenOut, receiver, tokenIn })` — `deposit(tokenIn, amountIn, minPeggedTokenOut, receiver)`.
@@ -86,4 +110,4 @@ The same actions are also available via `.extend()` factories (`gatewayPublicAct
 - `gatewayPublicActions()` / `gatewayWalletActions()` — viem extension factories that wire the same actions onto a client via `.extend()`.
 - `gatewayAbi` — the minimal ABI subset used by the package.
 - Constants: `gateways`, `gatewayAddresses`.
-- Types: `Gateway`, `CancelRedeemRequestEvents`, `DepositEvents`, `RedeemEvents`, `RequestRedeemEvents`.
+- Types: `Gateway` and `CancelRedeemRequestParams`. The `./actions` subpath also exports `DepositParams`, `RedeemParams` and `RequestRedeemParams`.
