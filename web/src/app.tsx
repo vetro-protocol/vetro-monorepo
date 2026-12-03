@@ -1,13 +1,18 @@
-import { wrapReactRouterRouting } from "@sentry/react/react-router";
+import { stakingVaultAddresses } from "@vetro-protocol/earn";
+import { marketIds } from "@vetro-protocol/morpho-blue-market";
+import { targetYieldVaultAddresses } from "@vetro-protocol/target-yield-earn/addresses";
+import { defaultPage, LanguageRouting } from "appRouting";
 import { AnalyticsTracker } from "components/analyticsTracker";
 import { AppLayout, MainContent } from "components/base/appLayout";
 import { AppViewport } from "components/base/appViewport";
 import { ErrorBoundary } from "components/base/errorBoundary";
+import { CanonicalRoute } from "components/canonicalRoute";
 import { GeoRestrictionRibbon } from "components/geoRestrictionRibbon";
 import { Header } from "components/header";
+import { PageViewScope } from "components/pageViewScope";
 import { ReloadOnNewVersion } from "components/reloadOnNewVersion";
-import { I18nInitializer, useUnsupportedLanguageRedirect } from "i18n/config";
-import { detectLanguage } from "i18n/language";
+import { usePageView } from "hooks/usePageView";
+import { I18nInitializer } from "i18n/config";
 import { normalizePath } from "i18n/path";
 import { NuqsAdapter } from "nuqs/adapters/react-router/v8";
 import { Analytics } from "pages/analytics";
@@ -23,7 +28,7 @@ import { NotFound } from "pages/notFound";
 import { Swap } from "pages/swap";
 import { VeVetro } from "pages/veVetro";
 import { VeVetroClaim } from "pages/veVetroClaim";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -35,8 +40,6 @@ import {
 import { featureFlags } from "utils/featureFlags";
 import { isGeoRestricted } from "utils/geoRestriction";
 import { lazyWithReload } from "utils/lazyWithReload";
-
-const SentryRoutes = wrapReactRouterRouting(Routes);
 
 const analyticsEnabled =
   !!import.meta.env.VITE_ANALYTICS_URL &&
@@ -60,6 +63,11 @@ const VariableYieldEarnDetails = lazyWithReload(() =>
   })),
 );
 
+const PageView = function ({ children }: { children: ReactNode }) {
+  usePageView();
+  return children;
+};
+
 /**
  * Two nested ErrorBoundaries handle errors at different stages:
  * - Outer: catches errors before translations load (Header, I18nInitializer) — ErrorPage renders without i18n
@@ -70,95 +78,188 @@ const VariableYieldEarnDetails = lazyWithReload(() =>
  */
 function LanguageRoutes() {
   const { pathname } = useLocation();
-  const unsupportedLanguageRedirect = useUnsupportedLanguageRedirect();
-
-  if (unsupportedLanguageRedirect) {
-    return <Navigate replace to={unsupportedLanguageRedirect} />;
-  }
 
   return (
-    <ErrorBoundary
-      fallback={
-        <MainContent>
-          <ErrorPage />
-        </MainContent>
-      }
-    >
-      {isGeoRestricted() && <GeoRestrictionRibbon />}
-      <Header />
-      <I18nInitializer />
+    <PageViewScope>
       <ErrorBoundary
         fallback={
           <MainContent>
             <ErrorPage />
           </MainContent>
         }
-        key={normalizePath(pathname)}
       >
-        <Routes>
-          <Route element={<Navigate replace to="swap" />} index />
-          <Route
-            element={
-              <AppLayout>
-                <Outlet />
-              </AppLayout>
-            }
-          >
-            <Route element={<Swap />} path="swap" />
-            <Route element={<Earn />} path="earn" />
-            {featureFlags.fixedTermYield && (
-              <Route
-                element={
-                  <Suspense>
-                    <FixedTermEarnDetails />
-                  </Suspense>
-                }
-                path="earn/fixed-term/:address"
-              />
-            )}
+        {isGeoRestricted() && <GeoRestrictionRibbon />}
+        <Header />
+        <I18nInitializer />
+        <ErrorBoundary
+          fallback={
+            <MainContent>
+              <ErrorPage />
+            </MainContent>
+          }
+          key={normalizePath(pathname)}
+        >
+          <Routes>
+            <Route element={<Navigate replace to={defaultPage} />} index />
             <Route
               element={
-                <Suspense>
-                  <VariableYieldEarnDetails />
-                </Suspense>
+                <AppLayout>
+                  <Outlet />
+                </AppLayout>
               }
-              path="earn/variable-yield/:address"
+            >
+              <Route
+                element={
+                  <PageView>
+                    <Swap />
+                  </PageView>
+                }
+                path="swap"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Earn />
+                  </PageView>
+                }
+                path="earn"
+              />
+              {featureFlags.fixedTermYield && (
+                <Route
+                  element={
+                    <CanonicalRoute
+                      basePath="earn/fixed-term"
+                      values={targetYieldVaultAddresses}
+                    >
+                      {(stakingVaultAddress) => (
+                        <Suspense>
+                          <PageView>
+                            <FixedTermEarnDetails
+                              stakingVaultAddress={stakingVaultAddress}
+                            />
+                          </PageView>
+                        </Suspense>
+                      )}
+                    </CanonicalRoute>
+                  }
+                  path="earn/fixed-term/:address"
+                />
+              )}
+              <Route
+                element={
+                  <CanonicalRoute
+                    basePath="earn/variable-yield"
+                    values={stakingVaultAddresses}
+                  >
+                    {(stakingVaultAddress) => (
+                      <Suspense>
+                        <PageView>
+                          <VariableYieldEarnDetails
+                            stakingVaultAddress={stakingVaultAddress}
+                          />
+                        </PageView>
+                      </Suspense>
+                    )}
+                  </CanonicalRoute>
+                }
+                path="earn/variable-yield/:address"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Borrow />
+                  </PageView>
+                }
+                path="borrow"
+              />
+              <Route
+                element={
+                  <CanonicalRoute
+                    basePath="borrow"
+                    param="marketId"
+                    values={marketIds}
+                  >
+                    {(marketId) => (
+                      <PageView>
+                        <BorrowMarketDetails marketId={marketId} />
+                      </PageView>
+                    )}
+                  </CanonicalRoute>
+                }
+                path="borrow/:marketId"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Bridge />
+                  </PageView>
+                }
+                path="bridge"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Liquidity />
+                  </PageView>
+                }
+                path="liquidity"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Analytics />
+                  </PageView>
+                }
+                path="analytics"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Faq />
+                  </PageView>
+                }
+                path="faq"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Contact />
+                  </PageView>
+                }
+                path="contact"
+              />
+              {featureFlags.veVetro && (
+                <>
+                  <Route element={<VeVetro />} path="vevetro" />
+                  <Route
+                    element={
+                      <PageView>
+                        <VeVetroClaim />
+                      </PageView>
+                    }
+                    path="vevetro/claim"
+                  />
+                </>
+              )}
+            </Route>
+            <Route
+              element={
+                <MainContent>
+                  <PageView>
+                    <NotFound />
+                  </PageView>
+                </MainContent>
+              }
+              path="*"
             />
-            <Route element={<Borrow />} path="borrow" />
-            <Route element={<BorrowMarketDetails />} path="borrow/:marketId" />
-            <Route element={<Bridge />} path="bridge" />
-            <Route element={<Liquidity />} path="liquidity" />
-            <Route element={<Analytics />} path="analytics" />
-            <Route element={<Faq />} path="faq" />
-            <Route element={<Contact />} path="contact" />
-            {featureFlags.veVetro && (
-              <>
-                <Route element={<VeVetro />} path="vevetro" />
-                <Route element={<VeVetroClaim />} path="vevetro/claim" />
-              </>
-            )}
-          </Route>
-          <Route
-            element={
-              <MainContent>
-                <NotFound />
-              </MainContent>
-            }
-            path="*"
-          />
-        </Routes>
+          </Routes>
+        </ErrorBoundary>
+        <Suspense>
+          <AppNotifications />
+        </Suspense>
       </ErrorBoundary>
-      <Suspense>
-        <AppNotifications />
-      </Suspense>
-    </ErrorBoundary>
+    </PageViewScope>
   );
-}
-
-function PreferredLanguageRedirect() {
-  const { hash, search } = useLocation();
-
-  return <Navigate replace to={`/${detectLanguage()}${search}${hash}`} />;
 }
 
 export const App = () => (
@@ -167,14 +268,7 @@ export const App = () => (
       {analyticsEnabled && <AnalyticsTracker />}
       <ReloadOnNewVersion />
       <AppViewport>
-        <SentryRoutes>
-          <Route element={<PreferredLanguageRedirect />} path="/" />
-
-          {/* Language-prefixed routes */}
-          <Route element={<LanguageRoutes />} path="/:lang/*" />
-
-          <Route element={<PreferredLanguageRedirect />} path="*" />
-        </SentryRoutes>
+        <LanguageRouting languageRoutes={<LanguageRoutes />} />
       </AppViewport>
     </NuqsAdapter>
   </BrowserRouter>

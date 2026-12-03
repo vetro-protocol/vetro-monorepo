@@ -49,6 +49,8 @@
     "search": "Search",
     "search-token-placeholder": "Search by name or symbol",
     "select-token": "Select a token",
+    "transactions-in-progress": "Transactions in progress: {{count}}",
+    "transactions-need-attention": "Transactions that need attention: {{count}}",
     "try-different-search": "Try searching with a different term",
     "wallet-disclaimer": "By connecting a wallet, you agree to Vetro <terms>Terms of Use</terms> and consent to its <privacy>Privacy Policy</privacy>."
   },
@@ -434,7 +436,6 @@
         "exit-review": "Exit review",
         "exit-state-error": "Error loading exit details",
         "exit-window-closed": "Exit window closed",
-        "exit-window-error": "Error loading exit window",
         "fixed-until": "Fixed until {{date}}",
         "header-title": "Target fixed yield",
         "locked-note": "Your {{symbol}} is locked until {{date}}.\nThere is no early exit.",

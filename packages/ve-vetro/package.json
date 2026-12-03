@@ -17,11 +17,11 @@
   },
   "scripts": {
     "build": "tsc --noEmit",
-    "postbuild": "pnpm bundle && pnpm build:types",
+    "postbuild": "pnpm bundle",
     "build:types": "tsc -p tsconfig.build.json --declarationDir ./_types --emitDeclarationOnly --declaration --declarationMap",
     "bundle": "node ../../scripts/bundle-package.js",
     "clean": "rm -rf ./_esm ./_types",
-    "prepack": "cp ../../LICENSE LICENSE",
+    "prepack": "cp ../../LICENSE LICENSE && pnpm build:types",
     "prepublishOnly": "pnpm clean && pnpm build",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
@@ -35,7 +35,7 @@
     "@vetro-protocol/core": "workspace:*",
     "@vitest/coverage-v8": "5.0.5",
     "typescript": "5.9.3",
-    "viem": "2.44.4",
+    "viem": "2.58.4",
     "vitest": "5.0.5"
   },
   "peerDependencies": {
