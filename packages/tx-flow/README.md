@@ -217,7 +217,7 @@ The app sends `continue` when the chain is ready, for example on a "Prove" click
 
 Give `before` a typed parameter (`StepContext<Input>`). TypeScript then knows the type of `data` in the other hooks, and of `results[stepId]`.
 
-`ctx` has `account`, `chainId`, `input`, `publicClients` (by chain id), `walletClient`, `results` (the `before` data of each step), `receipts`, `signatures`, `retries` (0 on the first send) and `visit` (0 on the first visit of the step).
+`ctx` has `account`, `chainId`, `input`, `publicClients` (by chain id), `walletClient`, `results` (the `before` data of each step), `receipts`, `signatures`, `resendCount` (0 on the first send) and `visit` (0 on the first visit of the step).
 
 Flow options:
 
