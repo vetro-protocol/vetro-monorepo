@@ -231,13 +231,13 @@ describe("engine without a chain", function () {
         initial: "a",
         steps: {
           a: {
-            before({ retries }: StepContext<Input>) {
-              seen.push(`before:${retries}`);
+            before({ resendCount }: StepContext<Input>) {
+              seen.push(`before:${resendCount}`);
               return { ready: true };
             },
             kind: "tx",
-            send({ retries }) {
-              seen.push(`send:${retries}`);
+            send({ resendCount }) {
+              seen.push(`send:${resendCount}`);
               sends++;
               return Promise.reject(new Error(`sign failed ${sends}`));
             },
