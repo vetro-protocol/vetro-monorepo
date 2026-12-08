@@ -12,6 +12,7 @@ import { gatewayCancelRedeemRequestFlow } from "flows/gatewayCancelRedeemRequest
 import { gatewayDepositFlow } from "flows/gatewayDeposit";
 import { gatewayRedeemFlow } from "flows/gatewayRedeem";
 import { gatewayRequestRedeemFlow } from "flows/gatewayRequestRedeem";
+import { withGeoRestriction } from "flows/geoRestriction";
 import type { FlowEntry, FlowForm, FlowMeta } from "flows/meta";
 import {
   findFormFlow,
@@ -101,7 +102,7 @@ const definitions = [
   gatewayDepositFlow,
   gatewayRedeemFlow,
   gatewayRequestRedeemFlow,
-];
+].map(withGeoRestriction);
 
 export type FlowType = (typeof definitions)[number]["type"];
 
