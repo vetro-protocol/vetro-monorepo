@@ -278,7 +278,7 @@ export const getStakeDisplay = function (
     needsApproval:
       status === "skipped"
         ? false
-        : status !== undefined && sent.includes(status)
+        : status !== undefined && (sent.includes(status) || isFailure(status))
           ? true
           : needsApproval,
   };
