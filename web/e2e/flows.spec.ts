@@ -69,7 +69,9 @@ const attentionCounter = (page: Page, count: number) =>
   });
 
 const anyCounter = (page: Page) =>
-  page.getByRole("button", { name: /transactions in progress/i });
+  page.getByRole("button", {
+    name: /^Transactions (in progress|that need attention):/,
+  });
 
 // The app classifies a replacement only after it read the signed transaction
 const waitForAppRead = (page: Page) =>
@@ -261,7 +263,9 @@ test("a mint that reverts with the drawer closed completes on Retry from the cou
     token: usdc.address,
   });
 
-  await expect(counter(page, 1)).toBeVisible();
+  await expect(attentionCounter(page, 1)).toBeVisible({
+    timeout: CHAIN_TIMEOUT,
+  });
   await reopenFromCounter(page);
   await progressDrawer(page)
     .getByRole("button", { name: "Retry" })
