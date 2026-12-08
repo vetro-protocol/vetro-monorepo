@@ -678,6 +678,9 @@ importers:
       '@vetro-protocol/treasury':
         specifier: workspace:*
         version: link:../packages/treasury
+      '@vetro-protocol/tx-flow':
+        specifier: workspace:*
+        version: link:../packages/tx-flow
       '@vetro-protocol/ve-vetro':
         specifier: workspace:*
         version: link:../packages/ve-vetro

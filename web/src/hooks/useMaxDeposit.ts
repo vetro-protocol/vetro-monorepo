@@ -5,7 +5,15 @@ import type { Address, Chain, Client } from "viem";
 
 import { useEthereumClient } from "./useEthereumClient";
 
-export const maxDepositQueryKey = ({
+export const gatewayMaxDepositsQueryKey = ({
+  chainId,
+  gatewayAddress,
+}: {
+  chainId: Chain["id"];
+  gatewayAddress: Address;
+}) => ["max-deposit", chainId, gatewayAddress];
+
+const maxDepositQueryKey = ({
   chainId,
   gatewayAddress,
   tokenIn,
@@ -13,7 +21,7 @@ export const maxDepositQueryKey = ({
   chainId: Chain["id"];
   gatewayAddress: Address;
   tokenIn: Address;
-}) => ["max-deposit", chainId, gatewayAddress, tokenIn];
+}) => [...gatewayMaxDepositsQueryKey({ chainId, gatewayAddress }), tokenIn];
 
 const maxDepositOptions = ({
   chainId,
