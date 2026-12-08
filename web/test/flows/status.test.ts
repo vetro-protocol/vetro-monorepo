@@ -352,6 +352,8 @@ describe("getStakeStep and getStakeDisplay", function () {
     [undefined, false, { approvalCompleted: false, needsApproval: false }],
     ["skipped", true, { approvalCompleted: false, needsApproval: false }],
     ["pending", false, { approvalCompleted: false, needsApproval: true }],
+    ["rejected", false, { approvalCompleted: false, needsApproval: true }],
+    ["failed", false, { approvalCompleted: false, needsApproval: true }],
     ["succeeded", false, { approvalCompleted: true, needsApproval: true }],
   ])(
     "shows the stake approve %s (form %s) as %j",
