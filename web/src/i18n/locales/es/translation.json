@@ -53,6 +53,10 @@
     "transactions-in-progress": "Transacciones en curso: {{count}}",
     "transactions-need-attention": "Transacciones que requieren atención: {{count}}",
     "try-different-search": "Intente con un término de búsqueda diferente",
+    "tx-cancelled": "Usted canceló esta transacción en su billetera.",
+    "tx-lost": "No encontramos esta transacción. Revise su billetera y luego intente de nuevo.",
+    "tx-replaced": "Otra transacción reemplazó a esta.",
+    "tx-slow": "Esto tarda más de lo habitual. Puede acelerarla en su billetera.",
     "wallet-disclaimer": "Al conectar una billetera, usted acepta los <terms>Términos de uso</terms> de Vetro y consiente su <privacy>Política de privacidad</privacy>."
   },
   "nav": {
@@ -624,6 +628,7 @@
         "stake-after-swap-tooltip": "Después del intercambio, sus {{peggedSymbol}} se ponen en stake en el fondo de rendimiento variable de Earn y usted recibe {{shareSymbol}}. Esto agrega hasta dos confirmaciones en su billetera.",
         "swap": "Intercambiar",
         "swap-and-stake": "Intercambiar y hacer stake",
+        "swap-in-progress": "Swap en curso",
         "swaps-paused": "Los intercambios están pausados para este token",
         "token-status-error": "No se pudo cargar el estado del token",
         "you-are-swapping": "Está intercambiando",
@@ -649,6 +654,7 @@
         "cancel-redeem-btn-cancel": "Cancelar canje",
         "cancel-redeem-btn-cancelling": "Cancelando...",
         "cancel-redeem-description": "Al cancelar este canje, sus {{symbol}} volverán a su saldo disponible y se eliminarán de la cola. Puede volver a depositar {{symbol}} en cualquier momento para canjear por stablecoins.",
+        "cancel-redeem-failed": "La cancelación no se completó. Sus {{symbol}} siguen en la cola.",
         "cancel-redeem-toast-description": "Sus {{symbol}} han sido devueltos a su saldo disponible.",
         "cancel-redeem-toast-title": "Canje cancelado",
         "cooldown-in-progress": "Período de espera en curso",

@@ -53,6 +53,10 @@
     "transactions-in-progress": "Transactions in progress: {{count}}",
     "transactions-need-attention": "Transactions that need attention: {{count}}",
     "try-different-search": "Try searching with a different term",
+    "tx-cancelled": "You cancelled this transaction in your wallet.",
+    "tx-lost": "We cannot find this transaction. Check your wallet, then retry.",
+    "tx-replaced": "Another transaction replaced this one.",
+    "tx-slow": "This is taking longer than usual. You can speed it up in your wallet.",
     "wallet-disclaimer": "By connecting a wallet, you agree to Vetro <terms>Terms of Use</terms> and consent to its <privacy>Privacy Policy</privacy>."
   },
   "nav": {
@@ -618,6 +622,7 @@
         "stake-after-swap-tooltip": "After the swap, your {{peggedSymbol}} is staked in the Earn variable-yield pool and you receive {{shareSymbol}}. This adds up to two wallet confirmations.",
         "swap": "Swap",
         "swap-and-stake": "Swap and stake",
+        "swap-in-progress": "Swap in progress",
         "swaps-paused": "Swaps are paused for this token",
         "token-status-error": "Error loading token status",
         "you-are-swapping": "You are swapping",
@@ -643,6 +648,7 @@
         "cancel-redeem-btn-cancel": "Cancel redeem",
         "cancel-redeem-btn-cancelling": "Cancelling...",
         "cancel-redeem-description": "Canceling this redemption will return your {{symbol}} to your available balance and remove them from the queue. You can redeposit {{symbol}} at any time to redeem for stables.",
+        "cancel-redeem-failed": "The cancellation was not completed. Your {{symbol}} is still in the queue.",
         "cancel-redeem-toast-description": "Your {{symbol}} has been returned to your available balance.",
         "cancel-redeem-toast-title": "Redeem cancelled",
         "cooldown-in-progress": "Cooldown in progress",

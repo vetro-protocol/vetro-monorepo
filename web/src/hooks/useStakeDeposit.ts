@@ -4,7 +4,7 @@ import { useNativeBalance } from "@hemilabs/react-hooks/useNativeBalance";
 import { tokenBalanceQueryKey } from "@hemilabs/react-hooks/useTokenBalance";
 import { useUpdateNativeBalanceAfterReceipt } from "@hemilabs/react-hooks/useUpdateNativeBalanceAfterReceipt";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { deposit } from "@vetro-protocol/earn/actions";
+import { legacyDeposit } from "@vetro-protocol/earn/actions";
 import { mainnet } from "networks/mainnet";
 import type { TokenWithGateway } from "types";
 import { type CostBases, bumpCostBasis } from "utils/costBasis";
@@ -226,7 +226,7 @@ export const useStakeDeposit = function ({
         return;
       }
 
-      const { emitter, promise } = deposit(walletClient!, {
+      const { emitter, promise } = legacyDeposit(walletClient!, {
         approveAmount,
         assets,
         receiver: account,
