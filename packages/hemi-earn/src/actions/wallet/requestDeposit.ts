@@ -3,6 +3,7 @@ import { EventEmitter } from "events";
 import { toPromiseEvent } from "to-promise-event";
 import {
   type Address,
+  type Client,
   type TransactionReceipt,
   type WalletClient,
   encodeFunctionData,
@@ -19,6 +20,7 @@ import { hemiEarnRouterAddress } from "../../constants.ts";
 import type { RequestDepositEvents } from "../../types.ts";
 import { resolveApprovalAmount } from "../../utils.ts";
 import { getAssetData } from "../public/getAssetData.ts";
+import { getRemoteMaxDeposit } from "../public/getRemoteMaxDeposit.ts";
 import { quoteDeposit } from "../public/quoteDeposit.ts";
 
 type RequestDepositParams = {
@@ -27,6 +29,7 @@ type RequestDepositParams = {
   approvalAmount?: bigint;
   asset: Address;
   callbackFee: bigint;
+  ethereumClient?: Client;
   // Authorized to call Agent.cancel on the remote chain; reverts if 0x0.
   operator: Address;
   receiver: Address;
@@ -38,6 +41,7 @@ const canRequestDeposit = async function ({
   address,
   amount,
   asset,
+  ethereumClient,
   operator,
   receiver,
   walletClient,
@@ -45,6 +49,7 @@ const canRequestDeposit = async function ({
   address: Address;
   amount: bigint;
   asset: Address;
+  ethereumClient?: Client;
   operator: Address;
   receiver: Address;
   walletClient: WalletClient;
@@ -83,6 +88,20 @@ const canRequestDeposit = async function ({
     return { canDeposit: false, reason: "asset is disabled" };
   }
 
+  if (ethereumClient) {
+    const remoteMaxDeposit = await getRemoteMaxDeposit(walletClient, {
+      asset,
+      ethereumClient,
+    });
+
+    if (amount > remoteMaxDeposit) {
+      return {
+        canDeposit: false,
+        reason: "amount exceeds remote max deposit",
+      };
+    }
+  }
+
   const tokenBalance = await balanceOf(walletClient, {
     account: walletClient.account.address,
     address: asset,
@@ -103,6 +122,7 @@ const runRequestDeposit = (
     approvalAmount,
     asset,
     callbackFee,
+    ethereumClient,
     operator,
     receiver,
     sharesOutMin,
@@ -115,6 +135,7 @@ const runRequestDeposit = (
         address,
         amount,
         asset,
+        ethereumClient,
         operator,
         receiver,
         walletClient,

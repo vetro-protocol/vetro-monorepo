@@ -400,12 +400,18 @@ importers:
       '@vetro-protocol/earn':
         specifier: workspace:*
         version: link:../earn
+      '@vetro-protocol/gateway':
+        specifier: workspace:*
+        version: link:../gateway
       to-promise-event:
         specifier: 1.0.0
         version: 1.0.0
       viem-erc20:
         specifier: 2.2.1
         version: 2.2.1(viem@2.58.4(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.3.5))
+      viem-erc4626:
+        specifier: 1.2.0
+        version: 1.2.0(viem-erc20@2.2.1(viem@2.58.4(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.3.5)))(viem@2.58.4(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.3.5))
     devDependencies:
       '@tsconfig/node24':
         specifier: 24.0.4
