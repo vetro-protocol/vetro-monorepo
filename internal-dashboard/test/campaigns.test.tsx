@@ -1,10 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type PoolCampaign, type TrackedPool } from "../../lib/types";
-
-import { CampaignsBadge } from "./campaignsBadge";
-import { CampaignsList } from "./campaignsList";
+import { CampaignsBadge } from "../src/components/dex/campaignsBadge";
+import { CampaignsList } from "../src/components/dex/campaignsList";
+import { type PoolCampaign, type TrackedPool } from "../src/lib/types";
 
 const query = vi.hoisted(function () {
   const campaigns: PoolCampaign[] = [];
