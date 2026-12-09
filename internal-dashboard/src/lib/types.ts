@@ -69,6 +69,11 @@ export type StakeDaoPoolCampaign = PoolCampaignBase & {
 
 export type PoolCampaign = MerklPoolCampaign | StakeDaoPoolCampaign;
 
+export type PoolCampaignData = {
+  campaigns: Record<string, PoolCampaign[]>;
+  unavailableSources: ("merkl" | "stakeDao")[];
+};
+
 export type GaugeEmission = {
   estCrvPerDay: number; // estimated CRV directed to this gauge per day
   inflationRate: number; // network-wide CRV emitted per second

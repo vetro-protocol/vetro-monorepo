@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/cloudflare";
 import { vetroLinks } from "@vetro-protocol/core";
 import type { Context, Next } from "hono";
 
@@ -100,8 +101,8 @@ export async function verifyTurnstile(
         return next();
       }
     }
-  } catch {
-    // Fall through to the fail-closed rejection below.
+  } catch (error) {
+    Sentry.captureException(error);
   }
 
   return c.json({ error: "Captcha verification failed" }, 403);

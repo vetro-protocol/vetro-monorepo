@@ -398,7 +398,7 @@ export async function getCostBasis({
       .filter(([, { shares }]) => shares > 0n)
       .map(([share, { costBasis }]) => [
         checksumAddress(share),
-        formatUnits(costBasis, WAD_DECIMALS),
+        costBasis === null ? null : formatUnits(costBasis, WAD_DECIMALS),
       ]),
   );
 }

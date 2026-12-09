@@ -106,7 +106,10 @@ app.on(
       });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get balance sheet: ${error.message}`);
+      throw Object.assign(
+        new Error(`Failed to get balance sheet: ${error.message}`),
+        { cause: error },
+      );
     }
   },
 );
@@ -257,19 +260,15 @@ function validateMarketIdFormat(c: Context, next: Next) {
 // API call. Placed *after* `cache()` so it only runs on a cache miss, not on
 // every cached request.
 async function validateMarketIdSupported(c: Context, next: Next) {
-  try {
-    const marketId = c.req.param("marketId")?.toLowerCase();
-    if (!marketId) {
-      return c.json({ error: "Malformed market id" }, 400);
-    }
-    const isValid = await borrow.validateMarketId({ marketId });
-    if (!isValid) {
-      return c.json({ error: "Unsupported market" }, 404);
-    }
-    return next();
-  } catch (error) {
-    return c.json({ error: `Invalid market id: ${error.message}` }, 404);
+  const marketId = c.req.param("marketId")?.toLowerCase();
+  if (!marketId) {
+    return c.json({ error: "Malformed market id" }, 400);
   }
+  const isValid = await borrow.validateMarketId({ marketId });
+  if (!isValid) {
+    return c.json({ error: "Unsupported market" }, 404);
+  }
+  return next();
 }
 
 app.get(
@@ -312,29 +311,21 @@ app.get(
   },
 );
 
-app.get(
-  "/hemi-earn/cost-basis/:address",
-  validateAddress,
-  cache({
-    cacheControl: "max-age=30",
-    cacheName: "vetro-api",
-  }),
-  async function (c) {
-    try {
-      const costBasis = await getHemiEarnCostBasis({
-        address: c.req.param("address"),
-        indexer: getHemiEarnIndexer(c.env),
-        rpcUrl: c.env.CUSTOM_RPC_URL_HEMI,
-      });
-      return c.json({ costBasis });
-    } catch (error) {
-      if (error instanceof UpstreamGraphQLError) {
-        throw error;
-      }
-      throw new Error(`Failed to get Hemi Earn cost basis: ${error.message}`);
+app.get("/hemi-earn/cost-basis/:address", validateAddress, async function (c) {
+  try {
+    const costBasis = await getHemiEarnCostBasis({
+      address: c.req.param("address")!,
+      indexer: getHemiEarnIndexer(c.env),
+      rpcUrl: c.env.CUSTOM_RPC_URL_HEMI,
+    });
+    return c.json({ costBasis });
+  } catch (error) {
+    if (error instanceof UpstreamGraphQLError) {
+      throw error;
     }
-  },
-);
+    throw new Error(`Failed to get Hemi Earn cost basis: ${error.message}`);
+  }
+});
 
 app.get(
   "/hemi-earn/requests/:address",
@@ -371,6 +362,14 @@ const readLiquidityPools = async function (c: Context<{ Bindings: Env }>) {
   ).then(function (results) {
     throwIfAllRejected(results);
     const nowSeconds = Math.floor(Date.now() / 1000);
+    results.forEach(function (result, index) {
+      if (result.status === "rejected") {
+        Sentry.captureException(result.reason);
+        console.warn(
+          `Failed to get ${venues[index]} liquidity pools: ${result.reason}`,
+        );
+      }
+    });
     return fulfilledValues(results).flatMap((cached) =>
       freshVenuePools({ cached, nowSeconds }),
     );
@@ -463,28 +462,22 @@ app.get(
   },
 );
 
-app.get(
-  "/variable-stake/apy",
-  cache({
-    cacheControl: "max-age=60",
-    cacheName: "vetro-api",
-  }),
-  async function (c) {
-    try {
-      const data = await variableStake.getApyByVault({
-        readApy: (stakingVaultAddress) =>
-          readWarmedTask({
-            c,
-            item: stakingVaultAddress,
-            task: apyTask,
-          }),
-      });
-      return c.json(data);
-    } catch (error) {
-      throw new Error(`Failed to get APY: ${error.message}`);
-    }
-  },
-);
+app.get("/variable-stake/apy", async function (c) {
+  try {
+    const data = await variableStake.getApyByVault({
+      onDropped: () => c.header("Cache-Control", "no-store"),
+      readApy: (stakingVaultAddress) =>
+        readWarmedTask({
+          c,
+          item: stakingVaultAddress,
+          task: apyTask,
+        }),
+    });
+    return c.json(data);
+  } catch (error) {
+    throw new Error(`Failed to get APY: ${error.message}`);
+  }
+});
 
 app.get(
   "/variable-stake/rewards/:address",
@@ -766,7 +759,11 @@ app.notFound((c) => c.json({ error: "Not Found" }, 404));
 
 app.onError(function (error, c) {
   Sentry.captureException(error);
-  if (error instanceof UpstreamGraphQLError) {
+  const cause = "cause" in error ? error.cause : undefined;
+  if (
+    error instanceof UpstreamGraphQLError ||
+    (cause instanceof Error && cause instanceof UpstreamGraphQLError)
+  ) {
     console.warn("Upstream GraphQL error:", error.message);
     return c.json({ error: "Bad Gateway" }, 502);
   }

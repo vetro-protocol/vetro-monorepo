@@ -264,7 +264,7 @@ The API replays the processed deposits of the address, its processed and pending
 
 Cancelled and recovered requests are skipped.
 
-The keys are the checksummed share token addresses on Hemi. The values are decimal strings in the pegged token's base units. A value can have a fractional part after a proportional reduction. The response has only the share tokens with a balance above zero, so `costBasis` is `{}` when the address has no position.
+The keys are the checksummed share token addresses on Hemi. The values are decimal strings in the pegged token's base units, or `null` when a deposit or transfer in has no usable price. A value can have a fractional part after a proportional reduction. The response has only the share tokens with a balance above zero, so `costBasis` is `{}` when the address has no position. This endpoint is not cached.
 
 #### Sample Response
 

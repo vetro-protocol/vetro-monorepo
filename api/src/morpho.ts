@@ -20,14 +20,31 @@ export async function getLoanAssetAddress({ marketId }: { marketId: string }) {
     chainId,
     marketId,
   };
-  const { marketById } = await graphql.runQuery<{
+  let response: {
     marketById: {
       loanAsset: {
         address: Address;
       };
-    };
-  }>({ query, url: morphoApiUrl, variables });
-  return marketById.loanAsset.address;
+    } | null;
+  };
+  try {
+    response = await graphql.runQuery<{
+      marketById: {
+        loanAsset: {
+          address: Address;
+        };
+      } | null;
+    }>({ query, url: morphoApiUrl, variables });
+  } catch (error) {
+    if (
+      error instanceof graphql.UpstreamGraphQLError &&
+      /NOT_FOUND/i.test(error.message)
+    ) {
+      return null;
+    }
+    throw error;
+  }
+  return response.marketById?.loanAsset.address ?? null;
 }
 
 export async function getHistoricalBorrowApy({
