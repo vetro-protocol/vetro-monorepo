@@ -17,8 +17,8 @@ import { allowance, approve, balanceOf } from "viem-erc20/actions";
 import { describe, expect, it, vi } from "vitest";
 
 import { hemiEarnRouterAbi } from "../../src/abi/hemiEarnRouterAbi.ts";
+import { readRemoteMaxDeposit } from "../../src/actions/internal/readRemoteMaxDeposit.ts";
 import { getAssetData } from "../../src/actions/public/getAssetData.ts";
-import { getRemoteMaxDeposit } from "../../src/actions/public/getRemoteMaxDeposit.ts";
 import { quoteDeposit } from "../../src/actions/public/quoteDeposit.ts";
 import {
   encodeRequestDeposit,
@@ -50,11 +50,13 @@ vi.mock("../../src/actions/public/quoteDeposit.ts", () => ({
   quoteDeposit: vi.fn(),
 }));
 
-vi.mock("../../src/actions/public/getRemoteMaxDeposit.ts", () => ({
-  getRemoteMaxDeposit: vi.fn(),
+vi.mock("../../src/actions/internal/readRemoteMaxDeposit.ts", () => ({
+  readRemoteMaxDeposit: vi.fn(),
 }));
 
 const account = "0x1111111111111111111111111111111111111111" as Address;
+const remoteAsset = "0x5555555555555555555555555555555555555555" as Address;
+const remoteShare = "0x6666666666666666666666666666666666666666" as Address;
 
 const mockWalletClient = {
   account: { address: account },
@@ -224,16 +226,18 @@ describe("requestDeposit", function () {
   });
 
   it("emits 'deposit-failed-validation' when the asset is disabled", async function () {
+    // @ts-expect-error - Empty clients are sufficient for mocked helper tests
+    const ethereumClient: Client = {};
     vi.mocked(getAssetData).mockResolvedValueOnce({
       enabled: false,
       remoteAsset: "0x5555555555555555555555555555555555555555",
       remoteShare: "0x6666666666666666666666666666666666666666",
       share: "0x4444444444444444444444444444444444444444",
     });
-    const { emitter, promise } = requestDeposit(
-      mockWalletClient,
-      validParameters,
-    );
+    const { emitter, promise } = requestDeposit(mockWalletClient, {
+      ...validParameters,
+      ethereumClient,
+    });
 
     const onFailedValidation = vi.fn();
     emitter.on("deposit-failed-validation", onFailedValidation);
@@ -247,13 +251,14 @@ describe("requestDeposit", function () {
       address: validParameters.address,
       asset: validParameters.asset,
     });
+    expect(readRemoteMaxDeposit).not.toHaveBeenCalled();
     expect(balanceOf).not.toHaveBeenCalled();
   });
 
   it("emits 'deposit-failed-validation' when the amount exceeds the remote max deposit", async function () {
     // @ts-expect-error - Empty clients are sufficient for mocked helper tests
     const ethereumClient: Client = {};
-    vi.mocked(getRemoteMaxDeposit).mockResolvedValueOnce(
+    vi.mocked(readRemoteMaxDeposit).mockResolvedValueOnce(
       validParameters.amount - 1n,
     );
 
@@ -270,14 +275,15 @@ describe("requestDeposit", function () {
     expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
       "amount exceeds remote max deposit",
     );
-    expect(getRemoteMaxDeposit).toHaveBeenCalledExactlyOnceWith(
-      mockWalletClient,
-      {
-        address: validParameters.address,
-        asset: validParameters.asset,
-        ethereumClient,
-      },
-    );
+    expect(readRemoteMaxDeposit).toHaveBeenCalledExactlyOnceWith({
+      ethereumClient,
+      remoteAsset,
+      remoteShare,
+    });
+    expect(getAssetData).toHaveBeenCalledExactlyOnceWith(mockWalletClient, {
+      address: validParameters.address,
+      asset: validParameters.asset,
+    });
     expect(balanceOf).not.toHaveBeenCalled();
     expect(writeContract).not.toHaveBeenCalled();
   });
@@ -285,7 +291,7 @@ describe("requestDeposit", function () {
   it("blocks a positive deposit while the remote max deposit is zero", async function () {
     // @ts-expect-error - Empty clients are sufficient for mocked helper tests
     const ethereumClient: Client = {};
-    vi.mocked(getRemoteMaxDeposit).mockResolvedValueOnce(0n);
+    vi.mocked(readRemoteMaxDeposit).mockResolvedValueOnce(0n);
 
     const { emitter, promise } = requestDeposit(mockWalletClient, {
       ...validParameters,
@@ -306,7 +312,7 @@ describe("requestDeposit", function () {
     // @ts-expect-error - Empty clients are sufficient for mocked helper tests
     const ethereumClient: Client = {};
     const receipt = { status: "success" } as TransactionReceipt;
-    vi.mocked(getRemoteMaxDeposit).mockResolvedValueOnce(
+    vi.mocked(readRemoteMaxDeposit).mockResolvedValueOnce(
       validParameters.amount,
     );
     vi.mocked(balanceOf).mockResolvedValue(validParameters.amount);
@@ -336,13 +342,133 @@ describe("requestDeposit", function () {
       }),
     );
     expect(onSucceeded).toHaveBeenCalledExactlyOnceWith(receipt);
+    expect(readRemoteMaxDeposit).toHaveBeenCalledOnce();
+    expect(getAssetData).toHaveBeenCalledExactlyOnceWith(mockWalletClient, {
+      address: validParameters.address,
+      asset: validParameters.asset,
+    });
+  });
+
+  it("blocks the request if the remote cap fills while approval is pending", async function () {
+    // @ts-expect-error - Empty clients are sufficient for mocked helper tests
+    const ethereumClient: Client = {};
+    const approvalReceipt = { status: "success" } as TransactionReceipt;
+    vi.mocked(readRemoteMaxDeposit)
+      .mockResolvedValueOnce(validParameters.amount)
+      .mockResolvedValueOnce(0n);
+    vi.mocked(balanceOf).mockResolvedValue(validParameters.amount);
+    vi.mocked(quoteDeposit).mockResolvedValue(7n);
+    vi.mocked(allowance).mockResolvedValue(0n);
+    vi.mocked(approve).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockResolvedValueOnce(approvalReceipt);
+
+    const { emitter, promise } = requestDeposit(mockWalletClient, {
+      ...validParameters,
+      ethereumClient,
+    });
+    const onFailedValidation = vi.fn();
+    const onApprovalSucceeded = vi.fn();
+    const onSettled = vi.fn();
+    emitter.on("deposit-failed-validation", onFailedValidation);
+    emitter.on("approve-transaction-succeeded", onApprovalSucceeded);
+    emitter.on("deposit-settled", onSettled);
+
+    await promise;
+
+    expect(onApprovalSucceeded).toHaveBeenCalledExactlyOnceWith(
+      approvalReceipt,
+    );
+    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
+      "amount exceeds remote max deposit",
+    );
+    expect(onSettled).toHaveBeenCalledOnce();
+    expect(getAssetData).toHaveBeenCalledExactlyOnceWith(mockWalletClient, {
+      address: validParameters.address,
+      asset: validParameters.asset,
+    });
+    expect(readRemoteMaxDeposit).toHaveBeenCalledTimes(2);
+    expect(readRemoteMaxDeposit).toHaveBeenNthCalledWith(1, {
+      ethereumClient,
+      remoteAsset,
+      remoteShare,
+    });
+    expect(readRemoteMaxDeposit).toHaveBeenNthCalledWith(2, {
+      ethereumClient,
+      remoteAsset,
+      remoteShare,
+    });
+    expect(
+      vi.mocked(readRemoteMaxDeposit).mock.invocationCallOrder[1],
+    ).toBeGreaterThan(
+      vi.mocked(waitForTransactionReceipt).mock.invocationCallOrder[0],
+    );
+    expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it("submits after approval when the refreshed remote cap equals the amount", async function () {
+    // @ts-expect-error - Empty clients are sufficient for mocked helper tests
+    const ethereumClient: Client = {};
+    const receipt = { status: "success" } as TransactionReceipt;
+    vi.mocked(readRemoteMaxDeposit).mockResolvedValue(validParameters.amount);
+    vi.mocked(balanceOf).mockResolvedValue(validParameters.amount);
+    vi.mocked(quoteDeposit).mockResolvedValue(7n);
+    vi.mocked(allowance).mockResolvedValue(0n);
+    vi.mocked(approve).mockResolvedValue(zeroHash);
+    vi.mocked(writeContract).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockResolvedValue(receipt);
+
+    const { emitter, promise } = requestDeposit(mockWalletClient, {
+      ...validParameters,
+      ethereumClient,
+    });
+    const onSucceeded = vi.fn();
+    emitter.on("deposit-transaction-succeeded", onSucceeded);
+
+    await promise;
+
+    expect(getAssetData).toHaveBeenCalledOnce();
+    expect(readRemoteMaxDeposit).toHaveBeenCalledTimes(2);
+    expect(writeContract).toHaveBeenCalledExactlyOnceWith(
+      mockWalletClient,
+      expect.objectContaining({ args: expectedArgs }),
+    );
+    expect(onSucceeded).toHaveBeenCalledExactlyOnceWith(receipt);
+  });
+
+  it("emits 'unexpected-error' and sends no deposit if the refreshed cap read fails", async function () {
+    // @ts-expect-error - Empty clients are sufficient for mocked helper tests
+    const ethereumClient: Client = {};
+    const error = new Error("rpc error");
+    vi.mocked(readRemoteMaxDeposit)
+      .mockResolvedValueOnce(validParameters.amount)
+      .mockRejectedValueOnce(error);
+    vi.mocked(balanceOf).mockResolvedValue(validParameters.amount);
+    vi.mocked(quoteDeposit).mockResolvedValue(7n);
+    vi.mocked(allowance).mockResolvedValue(0n);
+    vi.mocked(approve).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockResolvedValueOnce({
+      status: "success",
+    } as TransactionReceipt);
+
+    const { emitter, promise } = requestDeposit(mockWalletClient, {
+      ...validParameters,
+      ethereumClient,
+    });
+    const onUnexpectedError = vi.fn();
+    emitter.on("unexpected-error", onUnexpectedError);
+
+    await promise;
+
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(approve).toHaveBeenCalledOnce();
+    expect(writeContract).not.toHaveBeenCalled();
   });
 
   it("emits 'unexpected-error' and sends no transaction when the remote maximum read fails", async function () {
     // @ts-expect-error - Empty clients are sufficient for mocked helper tests
     const ethereumClient: Client = {};
     const error = new Error("rpc error");
-    vi.mocked(getRemoteMaxDeposit).mockRejectedValueOnce(error);
+    vi.mocked(readRemoteMaxDeposit).mockRejectedValueOnce(error);
 
     const { emitter, promise } = requestDeposit(mockWalletClient, {
       ...validParameters,
