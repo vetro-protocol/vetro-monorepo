@@ -15,7 +15,7 @@ const query = vi.hoisted(function () {
   };
 });
 
-vi.mock("../../hooks/usePoolCampaigns", () => ({
+vi.mock("../src/hooks/usePoolCampaigns", () => ({
   usePoolCampaigns: () => query,
 }));
 
