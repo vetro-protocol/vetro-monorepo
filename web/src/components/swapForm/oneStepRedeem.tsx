@@ -10,6 +10,7 @@ import { TokenInput } from "components/tokenInput";
 import { TokenBalance } from "components/tokenInput/tokenBalance";
 import { TokenSelectorReadOnly } from "components/tokenSelectorReadOnly";
 import { useEthereumClient } from "hooks/useEthereumClient";
+import { useEthereumWalletClient } from "hooks/useEthereumWalletClient";
 import { useMaxWithdraw } from "hooks/useMaxWithdraw";
 import { usePreviewRedeem } from "hooks/usePreviewRedeem";
 import { useRedeemFee } from "hooks/useRedeemFee";
@@ -80,6 +81,7 @@ export function OneStepRedeem({
 }: Props) {
   const { t } = useTranslation();
   const { address: account } = useAccount();
+  const { data: walletClient } = useEthereumWalletClient();
   const publicClient = useEthereumClient();
   const { mutate: runFlow } = useStartFlow("gateway.redeem");
 
@@ -179,6 +181,7 @@ export function OneStepRedeem({
       redeemPreview === undefined ||
       minAmountOut === undefined ||
       !account ||
+      !walletClient ||
       !publicClient
     ) {
       return;
@@ -217,6 +220,7 @@ export function OneStepRedeem({
       },
       publicClient,
       replaces: isSwapEntry,
+      walletClient,
     });
   }
 
