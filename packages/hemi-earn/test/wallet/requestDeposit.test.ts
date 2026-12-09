@@ -338,12 +338,11 @@ describe("requestDeposit", function () {
     expect(onSucceeded).toHaveBeenCalledExactlyOnceWith(receipt);
   });
 
-  it("fails validation and sends no transaction when the remote maximum read fails", async function () {
+  it("emits 'unexpected-error' and sends no transaction when the remote maximum read fails", async function () {
     // @ts-expect-error - Empty clients are sufficient for mocked helper tests
     const ethereumClient: Client = {};
-    vi.mocked(getRemoteMaxDeposit).mockRejectedValueOnce(
-      new Error("rpc error"),
-    );
+    const error = new Error("rpc error");
+    vi.mocked(getRemoteMaxDeposit).mockRejectedValueOnce(error);
 
     const { emitter, promise } = requestDeposit(mockWalletClient, {
       ...validParameters,
@@ -351,14 +350,15 @@ describe("requestDeposit", function () {
     });
     const onFailedValidation = vi.fn();
     const onSettled = vi.fn();
+    const onUnexpectedError = vi.fn();
     emitter.on("deposit-failed-validation", onFailedValidation);
     emitter.on("deposit-settled", onSettled);
+    emitter.on("unexpected-error", onUnexpectedError);
 
     await promise;
 
-    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
-      "failed to read remote max deposit: Error: rpc error",
-    );
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(onFailedValidation).not.toHaveBeenCalled();
     expect(onSettled).toHaveBeenCalledOnce();
     expect(balanceOf).not.toHaveBeenCalled();
     expect(approve).not.toHaveBeenCalled();

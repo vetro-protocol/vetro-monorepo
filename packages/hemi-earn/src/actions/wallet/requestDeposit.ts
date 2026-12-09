@@ -89,19 +89,11 @@ const canRequestDeposit = async function ({
   }
 
   if (ethereumClient) {
-    let remoteMaxDeposit: bigint;
-    try {
-      remoteMaxDeposit = await getRemoteMaxDeposit(walletClient, {
-        address,
-        asset,
-        ethereumClient,
-      });
-    } catch (error) {
-      return {
-        canDeposit: false,
-        reason: `failed to read remote max deposit: ${String(error)}`,
-      };
-    }
+    const remoteMaxDeposit = await getRemoteMaxDeposit(walletClient, {
+      address,
+      asset,
+      ethereumClient,
+    });
 
     if (amount > remoteMaxDeposit) {
       return {
