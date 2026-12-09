@@ -3,14 +3,18 @@ import { getGateway, getMaxDeposit } from "@vetro-protocol/gateway/actions";
 import type { Address, Client } from "viem";
 import { asset } from "viem-erc4626/actions";
 
+import { hemiEarnRouterAddress } from "../../constants.ts";
+
 import { getAssetData } from "./getAssetData.ts";
 
 export async function getRemoteMaxDeposit(
   client: Client,
   {
+    address = hemiEarnRouterAddress,
     asset: hemiAsset,
     ethereumClient,
   }: {
+    address?: Address;
     asset: Address;
     ethereumClient: Client;
   },
@@ -25,7 +29,8 @@ export async function getRemoteMaxDeposit(
     throw new Error("Asset address is invalid");
   }
 
-  const { enabled, remoteShare } = await getAssetData(client, {
+  const { enabled, remoteAsset, remoteShare } = await getAssetData(client, {
+    address,
     asset: hemiAsset,
   });
 
@@ -33,8 +38,8 @@ export async function getRemoteMaxDeposit(
     return 0n;
   }
 
-  const remoteAsset = await asset(ethereumClient, { address: remoteShare });
-  const gateway = await getGateway(ethereumClient, { address: remoteAsset });
+  const peggedToken = await asset(ethereumClient, { address: remoteShare });
+  const gateway = await getGateway(ethereumClient, { address: peggedToken });
 
   return getMaxDeposit(ethereumClient, {
     address: gateway,

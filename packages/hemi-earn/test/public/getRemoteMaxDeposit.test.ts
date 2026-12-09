@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { getAssetData } from "../../src/actions/public/getAssetData.ts";
 import { getRemoteMaxDeposit } from "../../src/actions/public/getRemoteMaxDeposit.ts";
+import { hemiEarnRouterAddress } from "../../src/constants.ts";
 
 vi.mock("../../src/actions/public/getAssetData.ts", () => ({
   getAssetData: vi.fn(),
@@ -24,34 +25,41 @@ const client: Client = {};
 // @ts-expect-error - Empty clients are sufficient for mocked action tests
 const ethereumClient: Client = {};
 const assetAddress = "0x000000000000000000000000000000000000dEaD" as Address;
+const router = "0x1111111111111111111111111111111111111111" as Address;
 const remoteAsset = "0x000000000000000000000000000000000000c0DE" as Address;
 const remoteShare = "0x000000000000000000000000000000000000FEeD" as Address;
+const peggedToken = "0x2222222222222222222222222222222222222222" as Address;
 const gateway = "0x000000000000000000000000000000000000bEEF" as Address;
 
 describe("getRemoteMaxDeposit", function () {
-  it("reads the remote asset and gateway, then returns the max deposit", async function () {
+  it("reads the pegged token and gateway, then checks the remote collateral", async function () {
     vi.mocked(getAssetData).mockResolvedValue({
       enabled: true,
       remoteAsset,
       remoteShare,
       share: zeroAddress,
     });
-    vi.mocked(asset).mockResolvedValue(remoteAsset);
+    vi.mocked(asset).mockResolvedValue(peggedToken);
     vi.mocked(getGateway).mockResolvedValue(gateway);
     vi.mocked(getMaxDeposit).mockResolvedValue(123n);
 
     await expect(
-      getRemoteMaxDeposit(client, { asset: assetAddress, ethereumClient }),
+      getRemoteMaxDeposit(client, {
+        address: router,
+        asset: assetAddress,
+        ethereumClient,
+      }),
     ).resolves.toBe(123n);
 
     expect(getAssetData).toHaveBeenCalledExactlyOnceWith(client, {
+      address: router,
       asset: assetAddress,
     });
     expect(asset).toHaveBeenCalledExactlyOnceWith(ethereumClient, {
       address: remoteShare,
     });
     expect(getGateway).toHaveBeenCalledExactlyOnceWith(ethereumClient, {
-      address: remoteAsset,
+      address: peggedToken,
     });
     expect(getMaxDeposit).toHaveBeenCalledExactlyOnceWith(ethereumClient, {
       address: gateway,
@@ -71,6 +79,10 @@ describe("getRemoteMaxDeposit", function () {
       getRemoteMaxDeposit(client, { asset: assetAddress, ethereumClient }),
     ).resolves.toBe(0n);
 
+    expect(getAssetData).toHaveBeenCalledExactlyOnceWith(client, {
+      address: hemiEarnRouterAddress,
+      asset: assetAddress,
+    });
     expect(asset).not.toHaveBeenCalled();
     expect(getGateway).not.toHaveBeenCalled();
     expect(getMaxDeposit).not.toHaveBeenCalled();
