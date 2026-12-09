@@ -11,7 +11,6 @@ import { TokenBalance } from "components/tokenInput/tokenBalance";
 import { TokenSelectorReadOnly } from "components/tokenSelectorReadOnly";
 import type { TrackedStep } from "flows/meta";
 import { useEthereumClient } from "hooks/useEthereumClient";
-import { useEthereumWalletClient } from "hooks/useEthereumWalletClient";
 import { useMaxDeposit } from "hooks/useMaxDeposit";
 import { useMaxMint } from "hooks/useMaxMint";
 import { useMintFee } from "hooks/useMintFee";
@@ -143,7 +142,6 @@ export function Deposit({
 }: Props) {
   const { t } = useTranslation();
   const { address: account } = useAccount();
-  const { data: walletClient } = useEthereumWalletClient();
   const publicClient = useEthereumClient();
   const { mutate: runFlow } = useStartFlow("gateway.deposit");
 
@@ -270,7 +268,6 @@ export function Deposit({
       depositPreview === undefined ||
       minPeggedTokenOut === undefined ||
       !account ||
-      !walletClient ||
       !publicClient
     ) {
       return;
@@ -315,7 +312,6 @@ export function Deposit({
       },
       publicClient,
       replaces: isSwapEntry,
-      walletClient,
     });
   }
 
