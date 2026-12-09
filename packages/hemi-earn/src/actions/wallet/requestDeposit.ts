@@ -77,17 +77,16 @@ const canRequestDeposit = async function ({
     return { canDeposit: false, reason: "invalid receiver" };
   }
 
-  const [{ enabled }, tokenBalance] = await Promise.all([
-    getAssetData(walletClient, { address, asset }),
-    balanceOf(walletClient, {
-      account: walletClient.account.address,
-      address: asset,
-    }),
-  ]);
+  const { enabled } = await getAssetData(walletClient, { address, asset });
 
   if (!enabled) {
     return { canDeposit: false, reason: "asset is disabled" };
   }
+
+  const tokenBalance = await balanceOf(walletClient, {
+    account: walletClient.account.address,
+    address: asset,
+  });
 
   if (tokenBalance < amount) {
     return { canDeposit: false, reason: "insufficient balance" };

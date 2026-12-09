@@ -224,8 +224,6 @@ describe("requestDeposit", function () {
       remoteShare: "0x6666666666666666666666666666666666666666",
       share: "0x4444444444444444444444444444444444444444",
     });
-    vi.mocked(balanceOf).mockResolvedValue(validParameters.amount);
-
     const { emitter, promise } = requestDeposit(
       mockWalletClient,
       validParameters,
@@ -243,6 +241,26 @@ describe("requestDeposit", function () {
       address: validParameters.address,
       asset: validParameters.asset,
     });
+    expect(balanceOf).not.toHaveBeenCalled();
+  });
+
+  it("emits 'unexpected-error' and sends no transaction when the asset data read fails", async function () {
+    const error = new Error("rpc error");
+    vi.mocked(getAssetData).mockRejectedValueOnce(error);
+
+    const { emitter, promise } = requestDeposit(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onUnexpectedError = vi.fn();
+    emitter.on("unexpected-error", onUnexpectedError);
+
+    await promise;
+
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(balanceOf).not.toHaveBeenCalled();
+    expect(writeContract).not.toHaveBeenCalled();
   });
 
   it("emits 'unexpected-error' when balance read throws", async function () {
