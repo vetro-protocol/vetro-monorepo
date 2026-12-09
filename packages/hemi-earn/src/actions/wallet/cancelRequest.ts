@@ -134,12 +134,7 @@ const runCancelRequest = (
         address,
         client: walletClient,
         requestId,
-      }).catch(() => null);
-
-      if (cancelRequestData === null) {
-        emitter.emit("tx-failed-validation", "failed to read the request");
-        return;
-      }
+      });
 
       if (!cancelRequestData) {
         emitter.emit("tx-failed-validation", "request not found");
@@ -151,12 +146,7 @@ const runCancelRequest = (
         caller: account.address,
         client: walletClient,
         operator: cancelRequestData.operator,
-      }).catch(() => null);
-
-      if (isAllowed === null) {
-        emitter.emit("tx-failed-validation", "failed to read the request");
-        return;
-      }
+      });
 
       if (!isAllowed) {
         emitter.emit(
