@@ -42,7 +42,7 @@ export function register(swap: Command) {
     )
     .option(
       "--slippage <percent>",
-      "Slippage tolerance as a percent with at most one decimal, e.g. 0.5; defaults to 0, which requires the full previewed amount",
+      "Slippage tolerance as a percent with at most one decimal, e.g. 0.5",
       parseSlippage,
       DEFAULT_SLIPPAGE,
     )
