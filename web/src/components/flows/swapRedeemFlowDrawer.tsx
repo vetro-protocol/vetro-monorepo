@@ -1,12 +1,16 @@
 import { SwapRedeemDrawer } from "components/swapForm/swapRedeemDrawer";
 import type { RedeemEntry } from "flows/meta";
-import { getRedeemFlowStatus, showApproveStep } from "flows/status";
+import {
+  getRedeemFlowStatus,
+  getRedeemOutput,
+  showApproveStep,
+} from "flows/status";
 import { usePreviewRedeem } from "hooks/usePreviewRedeem";
 import { useRedeemFee } from "hooks/useRedeemFee";
 import { useSwapRedeemFees } from "hooks/useSwapRedeemFees";
 import { useTotalRedeemFees } from "hooks/useTotalRedeemFees";
 import { applyBps } from "utils/bigint";
-import { parseUnits } from "viem";
+import { formatUnits, parseUnits } from "viem";
 
 import { useFlowDrawer } from "./useFlowDrawer";
 
@@ -41,6 +45,8 @@ export function SwapRedeemFlowDrawer({ entry }: Props) {
     tokenOut: toToken.address,
   });
 
+  const outputAmount = getRedeemOutput(snapshot);
+
   return (
     <SwapRedeemDrawer
       failureDescription={failureDescription}
@@ -52,8 +58,12 @@ export function SwapRedeemFlowDrawer({ entry }: Props) {
       onClose={onClose}
       onRetry={onRetry}
       oracleToken={toToken.address}
-      outputAmount={meta.outputAmount}
-      outputValue={meta.outputValue}
+      outputAmount={outputAmount ?? meta.outputAmount}
+      outputValue={
+        outputAmount === undefined
+          ? meta.outputValue
+          : formatUnits(outputAmount, toToken.decimals)
+      }
       protocolFee={protocolFee}
       showApproveStep={showApproveStep(snapshot, meta)}
       totalFees={totalFees}

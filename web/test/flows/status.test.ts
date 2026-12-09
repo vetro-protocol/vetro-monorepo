@@ -1,12 +1,19 @@
 import type { FlowSnapshot, TxStepState, Visit } from "@vetro-protocol/tx-flow";
-import type { TransactionReceipt } from "viem";
+import {
+  encodeAbiParameters,
+  encodeEventTopics,
+  erc20Abi,
+  type TransactionReceipt,
+} from "viem";
 import { describe, expect, it } from "vitest";
 
 import {
   getClaimFlowStatus,
   getDepositFlowStatus,
   getFailureKind,
+  getReceivedOutput,
   getRedeemFlowStatus,
+  getRedeemOutput,
   getRequestRedeemFlowStatus,
   getStakeDisplay,
   getStakeStep,
@@ -569,5 +576,88 @@ describe("flow helpers", function () {
     expect(getFailureKind(create([["deposit", name]], "paused"))).toBe(
       expected,
     );
+  });
+});
+
+describe("the output of a flow", function () {
+  const receiver = "0x0000000000000000000000000000000000000003";
+  const tokenOut = "0x0000000000000000000000000000000000000004";
+
+  const transferLog = (value: bigint) =>
+    ({
+      address: tokenOut,
+      data: encodeAbiParameters([{ type: "uint256" }], [value]),
+      topics: encodeEventTopics({
+        abi: erc20Abi,
+        args: { from: tokenOut, to: receiver },
+        eventName: "Transfer",
+      }),
+    }) as unknown as TransactionReceipt["logs"][number];
+
+  const withReceipt = function (snapshot: FlowSnapshot, value: bigint) {
+    const visit = snapshot.path.at(-1)!;
+    visit.state = {
+      hash,
+      receipt: { ...receipt, logs: [transferLog(value)] },
+      status: "succeeded",
+    };
+    return snapshot;
+  };
+
+  const redeemSnapshot = ({
+    preview,
+    snapshot,
+  }: {
+    preview: bigint | undefined;
+    snapshot: FlowSnapshot;
+  }) =>
+    ({
+      ...snapshot,
+      input: { receiver, tokenOut },
+      results: { redeem: { minAmountOut: 1n, preview } },
+    }) as unknown as Parameters<typeof getRedeemOutput>[0];
+
+  it("reads the received amount from the receipt of a succeeded step", function () {
+    const snapshot = withReceipt(create([["redeem", "succeeded"]]), 1_480n);
+    expect(
+      getReceivedOutput({
+        receiver,
+        snapshot,
+        stepId: "redeem",
+        token: tokenOut,
+      }),
+    ).toBe(1_480n);
+  });
+
+  it("reads no received amount while the step is pending", function () {
+    expect(
+      getReceivedOutput({
+        receiver,
+        snapshot: create([["redeem", "pending"]]),
+        stepId: "redeem",
+        token: tokenOut,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("shows the received amount of a redeem over its quote", function () {
+    const snapshot = withReceipt(create([["redeem", "succeeded"]]), 1_480n);
+    expect(getRedeemOutput(redeemSnapshot({ preview: 1_500n, snapshot }))).toBe(
+      1_480n,
+    );
+  });
+
+  it("shows the quote of the last retry while the redeem is pending", function () {
+    const snapshot = create([["redeem", "pending"]]);
+    expect(getRedeemOutput(redeemSnapshot({ preview: 1_500n, snapshot }))).toBe(
+      1_500n,
+    );
+  });
+
+  it("shows no redeem output before a retry quotes again", function () {
+    const snapshot = create([["redeem", "pending"]]);
+    expect(
+      getRedeemOutput(redeemSnapshot({ preview: undefined, snapshot })),
+    ).toBeUndefined();
   });
 });

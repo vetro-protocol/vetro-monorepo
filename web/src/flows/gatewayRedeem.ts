@@ -28,17 +28,18 @@ const quoteRedeem = async function ({
   resendCount,
 }: Ctx) {
   const publicClient = publicClients[chainId];
-  const minAmountOut =
+  const preview =
     resendCount === 0
-      ? input.minAmountOut
-      : applySlippage({
-          preview: await previewRedeem(publicClient, {
-            address: input.address,
-            peggedTokenIn: input.peggedTokenIn,
-            tokenOut: input.tokenOut,
-          }),
-          slippage: input.slippage,
+      ? undefined
+      : await previewRedeem(publicClient, {
+          address: input.address,
+          peggedTokenIn: input.peggedTokenIn,
+          tokenOut: input.tokenOut,
         });
+  const minAmountOut =
+    preview === undefined
+      ? input.minAmountOut
+      : applySlippage({ preview, slippage: input.slippage });
   const reason = await checkRedeem(publicClient, {
     ...input,
     account,
@@ -47,7 +48,7 @@ const quoteRedeem = async function ({
   if (reason) {
     throw new Error(reason);
   }
-  return { minAmountOut };
+  return { minAmountOut, preview };
 };
 
 const readMode = async ({ account, chainId, input, publicClients }: Ctx) =>

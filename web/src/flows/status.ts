@@ -1,5 +1,8 @@
 import type { FlowSnapshot, StepStatus } from "@vetro-protocol/tx-flow";
+import type { RedeemEntry } from "flows/meta";
 import type { DepositStep } from "pages/earn/components/earnForm/stakeFormReducer";
+import { getReceivedAmount } from "utils/receipt";
+import type { Address } from "viem";
 
 const failures: StepStatus[] = [
   "cancelled",
@@ -30,6 +33,37 @@ const getCurrentVisit = (snapshot: FlowSnapshot) =>
   snapshot.status === "succeeded"
     ? snapshot.path.at(-1)
     : snapshot.path.find((visit) => visit.key === snapshot.current);
+
+export const getReceivedOutput = function ({
+  receiver,
+  snapshot,
+  stepId,
+  token,
+}: {
+  receiver: Address;
+  snapshot: FlowSnapshot;
+  stepId: string;
+  token: Address;
+}) {
+  const state = findVisit(snapshot, stepId)?.state;
+  return state?.status === "succeeded"
+    ? getReceivedAmount({
+        account: receiver,
+        logs: state.receipt.logs,
+        token,
+      })
+    : undefined;
+};
+
+export const getRedeemOutput = (
+  snapshot: ReturnType<RedeemEntry["flow"]["getSnapshot"]>,
+) =>
+  getReceivedOutput({
+    receiver: snapshot.input.receiver,
+    snapshot,
+    stepId: "redeem",
+    token: snapshot.input.tokenOut,
+  }) ?? snapshot.results.redeem?.preview;
 
 export const hasOnChainProgress = (snapshot: FlowSnapshot) =>
   snapshot.path.some((visit) => progress.includes(visit.state.status));

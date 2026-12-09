@@ -38,7 +38,7 @@ const quoteDeposit = async function (ctx: Ctx) {
   const { chainId, input, publicClients, resendCount } = ctx;
   const publicClient = publicClients[chainId];
   if (resendCount === 0) {
-    return { minPeggedTokenOut: input.minPeggedTokenOut };
+    return { minPeggedTokenOut: input.minPeggedTokenOut, preview: undefined };
   }
   const preview = await previewDeposit(publicClient, {
     address: input.address,
@@ -47,6 +47,7 @@ const quoteDeposit = async function (ctx: Ctx) {
   });
   return {
     minPeggedTokenOut: applySlippage({ preview, slippage: input.slippage }),
+    preview,
   };
 };
 

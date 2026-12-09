@@ -2,6 +2,7 @@ import { SwapDepositDrawer } from "components/swapForm/swapDepositDrawer";
 import type { DepositEntry } from "flows/meta";
 import {
   getDepositFlowStatus,
+  getReceivedOutput,
   getStakeDisplay,
   getStakeStep,
   showApproveStep,
@@ -11,7 +12,7 @@ import { usePreviewDeposit } from "hooks/usePreviewDeposit";
 import { useSwapMintFees } from "hooks/useSwapMintFees";
 import { useTotalMintFees } from "hooks/useTotalMintFees";
 import { applyBps } from "utils/bigint";
-import { parseUnits } from "viem";
+import { formatUnits, parseUnits } from "viem";
 
 import { useFlowDrawer } from "./useFlowDrawer";
 
@@ -56,10 +57,18 @@ export function SwapDepositFlowDrawer({ entry }: Props) {
     tokenIn: fromToken.address,
   });
 
+  const outputAmount =
+    getReceivedOutput({
+      receiver: input.receiver,
+      snapshot,
+      stepId: "deposit",
+      token: toToken.address,
+    }) ?? snapshot.results.deposit?.preview;
+
   const stake = meta.stake && {
     ...getStakeDisplay(snapshot, meta.stake),
     output: {
-      assets: meta.stake.previewAssets,
+      assets: outputAmount ?? meta.stake.previewAssets,
       shareToken: meta.stake.shareToken,
       stakingVaultAddress: meta.stake.stakingVaultAddress,
     },
@@ -77,8 +86,12 @@ export function SwapDepositFlowDrawer({ entry }: Props) {
       onClose={onClose}
       onRetry={onRetry}
       oracleToken={fromToken.address}
-      outputAmount={meta.outputAmount}
-      outputValue={meta.outputValue}
+      outputAmount={outputAmount ?? meta.outputAmount}
+      outputValue={
+        outputAmount === undefined
+          ? meta.outputValue
+          : formatUnits(outputAmount, toToken.decimals)
+      }
       protocolFee={protocolFee}
       showApproveStep={showApproveStep(snapshot, meta)}
       stake={stake}

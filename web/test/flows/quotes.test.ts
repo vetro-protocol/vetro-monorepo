@@ -113,7 +113,10 @@ describe("the min-out of a retry", function () {
     const before = depositBefore();
     await expect(
       before(createContext({ input: depositInput, resendCount: 0 })),
-    ).resolves.toEqual({ minPeggedTokenOut: 990_000n });
+    ).resolves.toStrictEqual({
+      minPeggedTokenOut: 990_000n,
+      preview: undefined,
+    });
     expect(gateway.previewDeposit).not.toHaveBeenCalled();
   });
 
@@ -121,14 +124,14 @@ describe("the min-out of a retry", function () {
     const before = depositBefore();
     await expect(
       before(createContext({ input: depositInput, resendCount: 1 })),
-    ).resolves.toEqual({ minPeggedTokenOut: 891_000n });
+    ).resolves.toEqual({ minPeggedTokenOut: 891_000n, preview: 900_000n });
   });
 
   it("sends the min-out of the input on the first redeem try", async function () {
     const before = redeemBefore();
     await expect(
       before(createContext({ input: redeemInput, resendCount: 0 })),
-    ).resolves.toEqual({ minAmountOut: 1_900n });
+    ).resolves.toStrictEqual({ minAmountOut: 1_900n, preview: undefined });
     expect(gateway.previewRedeem).not.toHaveBeenCalled();
   });
 
@@ -136,7 +139,7 @@ describe("the min-out of a retry", function () {
     const before = redeemBefore();
     await expect(
       before(createContext({ input: redeemInput, resendCount: 1 })),
-    ).resolves.toEqual({ minAmountOut: 1_485n });
+    ).resolves.toEqual({ minAmountOut: 1_485n, preview: 1_500n });
   });
 });
 

@@ -28,7 +28,7 @@ export const gatewayDepositFlow = defineFlow({
   steps: {
     approve: { ...approveTokenIn, next: "deposit" },
     deposit: {
-      before: quoteDeposit, // (ctx: Ctx) => checkDeposit, then { minPeggedTokenOut }
+      before: quoteDeposit, // (ctx: Ctx) => checkDeposit, then { minPeggedTokenOut, preview }
       kind: "tx",
       next: ({ input }) => (input.stake ? "stake-approve" : "done"),
       send: ({ input, walletClient }, { minPeggedTokenOut }) =>
@@ -46,6 +46,8 @@ export const gatewayDepositFlow = defineFlow({
   validate,
 });
 ```
+
+A step with a min-out quotes again on a resend (`resendCount > 0`). Its `before` returns the new `preview` next to the min-out, and `undefined` on the first attempt, which uses the quote of the form. The drawer shows the received amount once the step succeeded (`getReceivedOutput` in `src/flows/status.ts`), else `snapshot.results.<step>.preview`, else the amount in the meta. So the drawer always shows the quote that the transaction used.
 
 ## 2. Meta (`src/flows/meta.ts`)
 
