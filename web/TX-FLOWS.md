@@ -91,11 +91,10 @@ runFlow({
   onEvents: (emitter) => emitter.on("flow-succeeded", onReset),
   publicClient,
   replaces: isSwapEntry, // abandons a paused swap flow of the account
-  walletClient,
 });
 ```
 
-The mutation resolves when the flow succeeds or reaches a gate. It rejects when the flow pauses, is abandoned or is removed. The store opens the drawer, and the drawer retries with `useFlowCommand()`.
+The mutation asks the wallet to switch to mainnet if it is on another chain, then gets the wallet client. It resolves when the flow succeeds or reaches a gate. It rejects when the flow pauses, is abandoned or is removed. The store opens the drawer, and the drawer retries with `useFlowCommand()`.
 
 A Swap flow also goes in `isSwapEntry` (`src/components/swapForm/useSwapInProgress.ts`). A running Swap flow blocks the Swap form.
 
