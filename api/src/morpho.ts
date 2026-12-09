@@ -38,7 +38,7 @@ export async function getLoanAssetAddress({ marketId }: { marketId: string }) {
   } catch (error) {
     if (
       error instanceof graphql.UpstreamGraphQLError &&
-      /NOT_FOUND/i.test(error.message)
+      error.status.includes("NOT_FOUND")
     ) {
       return null;
     }

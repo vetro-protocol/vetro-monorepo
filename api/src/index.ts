@@ -76,6 +76,9 @@ import { getYieldSummary } from "./yield-summary.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
+const withCause = ({ cause, message }: { cause: unknown; message: string }) =>
+  Object.assign(new Error(message), { cause });
+
 app.use("*", async function (c, next) {
   const origins = parseOrigins(c.env.ORIGINS!);
   const originFn = createOriginFn(origins);
@@ -106,10 +109,10 @@ app.on(
       });
       return c.json(data);
     } catch (error) {
-      throw Object.assign(
-        new Error(`Failed to get balance sheet: ${error.message}`),
-        { cause: error },
-      );
+      throw withCause({
+        cause: error,
+        message: `Failed to get balance sheet: ${error.message}`,
+      });
     }
   },
 );
@@ -131,7 +134,10 @@ app.get(
       });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get TVL: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get TVL: ${error.message}`,
+      });
     }
   },
 );
@@ -153,7 +159,10 @@ app.get(
       });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get staked total: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get staked total: ${error.message}`,
+      });
     }
   },
 );
@@ -175,7 +184,10 @@ app.get(
       });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get treasury composition: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get treasury composition: ${error.message}`,
+      });
     }
   },
 );
@@ -195,7 +207,10 @@ app.get(
       });
       return c.json(convertBigIntsToString(data));
     } catch (error) {
-      throw new Error(`Failed to get yield summary: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get yield summary: ${error.message}`,
+      });
     }
   },
 );
@@ -215,7 +230,10 @@ app.get(
       });
       return c.json(convertBigIntsToString(data));
     } catch (error) {
-      throw new Error(`Failed to get net revenue: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get net revenue: ${error.message}`,
+      });
     }
   },
 );
@@ -241,7 +259,10 @@ app.get(
       });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get TVL history: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get TVL history: ${error.message}`,
+      });
     }
   },
 );
@@ -287,7 +308,10 @@ app.get(
       const data = await borrow.getAprHistory({ marketId, period });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get APR history: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get APR history: ${error.message}`,
+      });
     }
   },
 );
@@ -306,26 +330,43 @@ app.get(
       const collateralAssets = await borrow.getCollateralAssets(marketId);
       return c.json(collateralAssets);
     } catch (error) {
-      throw new Error(`Failed to get collateral assets: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get collateral assets: ${error.message}`,
+      });
     }
   },
 );
 
-app.get("/hemi-earn/cost-basis/:address", validateAddress, async function (c) {
-  try {
-    const costBasis = await getHemiEarnCostBasis({
-      address: c.req.param("address")!,
-      indexer: getHemiEarnIndexer(c.env),
-      rpcUrl: c.env.CUSTOM_RPC_URL_HEMI,
-    });
-    return c.json({ costBasis });
-  } catch (error) {
-    if (error instanceof UpstreamGraphQLError) {
-      throw error;
+app.get(
+  "/hemi-earn/cost-basis/:address",
+  validateAddress,
+  cache({
+    cacheControl: "max-age=30",
+    cacheName: "vetro-api",
+  }),
+  async function (c) {
+    try {
+      const costBasis = await getHemiEarnCostBasis({
+        address: c.req.param("address"),
+        indexer: getHemiEarnIndexer(c.env),
+        rpcUrl: c.env.CUSTOM_RPC_URL_HEMI,
+      });
+      if (Object.values(costBasis).includes(null)) {
+        c.header("Cache-Control", "no-store");
+      }
+      return c.json({ costBasis });
+    } catch (error) {
+      if (error instanceof UpstreamGraphQLError) {
+        throw error;
+      }
+      throw withCause({
+        cause: error,
+        message: `Failed to get Hemi Earn cost basis: ${error.message}`,
+      });
     }
-    throw new Error(`Failed to get Hemi Earn cost basis: ${error.message}`);
-  }
-});
+  },
+);
 
 app.get(
   "/hemi-earn/requests/:address",
@@ -345,7 +386,10 @@ app.get(
       if (error instanceof UpstreamGraphQLError) {
         throw error;
       }
-      throw new Error(`Failed to get Hemi Earn requests: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get Hemi Earn requests: ${error.message}`,
+      });
     }
   },
 );
@@ -368,6 +412,7 @@ const readLiquidityPools = async function (c: Context<{ Bindings: Env }>) {
         console.warn(
           `Failed to get ${venues[index]} liquidity pools: ${result.reason}`,
         );
+        c.header("Cache-Control", "max-age=10");
       }
     });
     return fulfilledValues(results).flatMap((cached) =>
@@ -436,7 +481,10 @@ app.get(
         includesLowTvl(c) ? poolRows : excludeLowTvlPools(poolRows),
       );
     } catch (error) {
-      throw new Error(`Failed to get DEX pools: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get DEX pools: ${error.message}`,
+      });
     }
   },
 );
@@ -457,27 +505,40 @@ app.get(
       });
       return c.json(convertBigIntsToString(data));
     } catch (error) {
-      throw new Error(`Failed to get cost basis: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get cost basis: ${error.message}`,
+      });
     }
   },
 );
 
-app.get("/variable-stake/apy", async function (c) {
-  try {
-    const data = await variableStake.getApyByVault({
-      onDropped: () => c.header("Cache-Control", "no-store"),
-      readApy: (stakingVaultAddress) =>
-        readWarmedTask({
-          c,
-          item: stakingVaultAddress,
-          task: apyTask,
-        }),
-    });
-    return c.json(data);
-  } catch (error) {
-    throw new Error(`Failed to get APY: ${error.message}`);
-  }
-});
+app.get(
+  "/variable-stake/apy",
+  cache({
+    cacheControl: "max-age=60",
+    cacheName: "vetro-api",
+  }),
+  async function (c) {
+    try {
+      const data = await variableStake.getApyByVault({
+        onDropped: () => c.header("Cache-Control", "max-age=10"),
+        readApy: (stakingVaultAddress) =>
+          readWarmedTask({
+            c,
+            item: stakingVaultAddress,
+            task: apyTask,
+          }),
+      });
+      return c.json(data);
+    } catch (error) {
+      throw withCause({
+        cause: error,
+        message: `Failed to get APY: ${error.message}`,
+      });
+    }
+  },
+);
 
 app.get(
   "/variable-stake/rewards/:address",
@@ -499,7 +560,10 @@ app.get(
       });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get user rewards: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get user rewards: ${error.message}`,
+      });
     }
   },
 );
@@ -523,7 +587,10 @@ app.get(
       return c.json(convertBigIntsToString(data));
     } catch (error) {
       console.log(error.stack);
-      throw new Error(`Failed to get exit queue data: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get exit queue data: ${error.message}`,
+      });
     }
   },
 );
@@ -544,7 +611,10 @@ app.get(
       });
       return c.json(convertBigIntsToString(data));
     } catch (error) {
-      throw new Error(`Failed to get vault composition: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get vault composition: ${error.message}`,
+      });
     }
   },
 );
@@ -569,7 +639,10 @@ app.get(
       });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get share value history: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get share value history: ${error.message}`,
+      });
     }
   },
 );
@@ -594,7 +667,10 @@ app.get(
       });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get APY history: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get APY history: ${error.message}`,
+      });
     }
   },
 );
@@ -619,7 +695,10 @@ app.get(
       });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get total deposits history: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get total deposits history: ${error.message}`,
+      });
     }
   },
 );
@@ -640,7 +719,10 @@ app.get(
       });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get exit tickets: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get exit tickets: ${error.message}`,
+      });
     }
   },
 );
@@ -663,7 +745,10 @@ app.get(
       if (error instanceof UpstreamGraphQLError) {
         throw error;
       }
-      throw new Error(`Failed to get veVETRO claims: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get veVETRO claims: ${error.message}`,
+      });
     }
   },
 );
@@ -762,7 +847,7 @@ app.onError(function (error, c) {
   const cause = "cause" in error ? error.cause : undefined;
   if (
     error instanceof UpstreamGraphQLError ||
-    (cause instanceof Error && cause instanceof UpstreamGraphQLError)
+    cause instanceof UpstreamGraphQLError
   ) {
     console.warn("Upstream GraphQL error:", error.message);
     return c.json({ error: "Bad Gateway" }, 502);

@@ -202,7 +202,7 @@ export const CampaignsList = function ({ pool }: { pool: TrackedPool }) {
     const unavailableMessage =
       unavailableSources.length > 0
         ? `Couldn't load ${unavailableSources
-            .map((source) => (source === "merkl" ? "Merkl" : "StakeDAO"))
+            .map((source) => campaignSourceLabels[source])
             .join(" and ")} campaign data.`
         : null;
     return campaigns.length === 0 ? (

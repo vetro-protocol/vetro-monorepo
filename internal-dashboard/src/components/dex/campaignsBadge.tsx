@@ -1,3 +1,4 @@
+import { campaignSourceLabels } from "../../config/campaignSources";
 import { usePoolCampaigns } from "../../hooks/usePoolCampaigns";
 import {
   campaignLabel,
@@ -67,7 +68,7 @@ export const CampaignsBadge = function ({ poolId }: { poolId: string }) {
     return (
       <Tooltip
         label={`${unavailableSources
-          .map((source) => (source === "merkl" ? "Merkl" : "StakeDAO"))
+          .map((source) => campaignSourceLabels[source])
           .join(" and ")} couldn't load`}
       >
         <CircleWarningIcon size={20} />
@@ -97,7 +98,7 @@ export const CampaignsBadge = function ({ poolId }: { poolId: string }) {
       {unavailableSources.length > 0 ? (
         <Tooltip
           label={`${unavailableSources
-            .map((source) => (source === "merkl" ? "Merkl" : "StakeDAO"))
+            .map((source) => campaignSourceLabels[source])
             .join(" and ")} couldn't load`}
         >
           <CircleWarningIcon size={20} />

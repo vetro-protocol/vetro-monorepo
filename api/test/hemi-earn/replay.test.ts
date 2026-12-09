@@ -165,6 +165,14 @@ describe("hemi-earn/replay/replayCostBasis", function () {
     expect(positions.get(shareA)).toEqual({ costBasis: null, shares: 10n });
   });
 
+  it("keeps cost basis unknown after an unpriced acquisition and a priced acquisition", function () {
+    const positions = replayCostBasis([
+      deposit({ share: shareA, shares: "10", staked: null }),
+      deposit({ share: shareA, shares: "20", staked: "40" }),
+    ]);
+    expect(positions.get(shareA)).toEqual({ costBasis: null, shares: 30n });
+  });
+
   it("reduces the cost basis proportionally on a transfer out", function () {
     const positions = replayCostBasis([
       deposit({ share: shareA, shares: "100", staked: "100" }),

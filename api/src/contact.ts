@@ -92,6 +92,11 @@ export async function verifyTurnstile(
 
   try {
     const response = await fetch(siteverifyUrl, { body, method: "POST" });
+    if (!response.ok) {
+      Sentry.captureException(
+        new Error(`Turnstile outage: siteverify returned ${response.status}`),
+      );
+    }
     if (response.ok) {
       const result = (await response.json()) as SiteverifyResponse;
       if (
