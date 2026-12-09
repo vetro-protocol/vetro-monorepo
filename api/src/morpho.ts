@@ -20,21 +20,21 @@ export async function getLoanAssetAddress({ marketId }: { marketId: string }) {
     chainId,
     marketId,
   };
-  let response: {
-    marketById: {
-      loanAsset: {
-        address: Address;
-      };
-    } | null;
-  };
   try {
-    response = await graphql.runQuery<{
-      marketById: {
-        loanAsset: {
-          address: Address;
-        };
+    const response = await graphql.runQuery<{
+      marketById?: {
+        loanAsset?: {
+          address?: Address;
+        } | null;
       } | null;
     }>({ query, url: morphoApiUrl, variables });
+    const address = response?.marketById?.loanAsset?.address;
+    if (!address) {
+      throw new graphql.UpstreamGraphQLError(
+        "Morpho response is missing the market loan asset address",
+      );
+    }
+    return address;
   } catch (error) {
     if (
       error instanceof graphql.UpstreamGraphQLError &&
@@ -44,7 +44,6 @@ export async function getLoanAssetAddress({ marketId }: { marketId: string }) {
     }
     throw error;
   }
-  return response.marketById?.loanAsset.address ?? null;
 }
 
 export async function getHistoricalBorrowApy({

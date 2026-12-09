@@ -1,4 +1,7 @@
-import { campaignSourceLabels } from "../../config/campaignSources";
+import {
+  type CampaignSource,
+  campaignSourceLabels,
+} from "../../config/campaignSources";
 import { usePoolCampaigns } from "../../hooks/usePoolCampaigns";
 import {
   campaignLabel,
@@ -47,7 +50,7 @@ const SourceCount = ({
 );
 
 export const CampaignsBadge = function ({ poolId }: { poolId: string }) {
-  const { data, dataUpdatedAt, error } = usePoolCampaigns({ poolId });
+  const { data, dataUpdatedAt, error, isError } = usePoolCampaigns({ poolId });
 
   if (!data) {
     return (
@@ -63,7 +66,10 @@ export const CampaignsBadge = function ({ poolId }: { poolId: string }) {
     );
   }
 
-  const { campaigns, unavailableSources } = data;
+  const { campaigns } = data;
+  const unavailableSources: CampaignSource[] = isError
+    ? ["merkl", "stakeDao"]
+    : data.unavailableSources;
   if (campaigns.length === 0 && unavailableSources.length > 0) {
     return (
       <Tooltip

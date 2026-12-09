@@ -198,7 +198,10 @@ export const CampaignsList = function ({ pool }: { pool: TrackedPool }) {
   });
 
   if (data) {
-    const { campaigns, unavailableSources } = data;
+    const { campaigns } = data;
+    const unavailableSources: CampaignSource[] = isError
+      ? ["merkl", "stakeDao"]
+      : data.unavailableSources;
     const unavailableMessage =
       unavailableSources.length > 0
         ? `Couldn't load ${unavailableSources

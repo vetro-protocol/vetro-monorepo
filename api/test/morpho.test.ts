@@ -9,6 +9,21 @@ vi.mock("../src/graphql.ts", async (importOriginal) => ({
 }));
 
 describe("morpho/getLoanAssetAddress", function () {
+  it.each([
+    undefined,
+    {},
+    { marketById: null },
+    { marketById: {} },
+    { marketById: { loanAsset: null } },
+    { marketById: { loanAsset: {} } },
+  ])("rejects a malformed Morpho response: %j", async function (response) {
+    vi.mocked(graphql.runQuery).mockResolvedValue(response);
+
+    await expect(
+      getLoanAssetAddress({ marketId: `0x${"1".repeat(64)}` }),
+    ).rejects.toBeInstanceOf(graphql.UpstreamGraphQLError);
+  });
+
   it("returns null for a Morpho NOT_FOUND status", async function () {
     vi.mocked(graphql.runQuery).mockRejectedValue(
       new graphql.UpstreamGraphQLError(
