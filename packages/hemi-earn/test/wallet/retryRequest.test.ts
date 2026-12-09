@@ -314,26 +314,25 @@ describe("retryRequest", function () {
     );
   });
 
-  it("emits 'tx-failed-validation' when the live instant state cannot be read", async function () {
+  it("emits 'unexpected-error' when the live instant state cannot be read", async function () {
+    const error = new Error("rpc error");
     vi.mocked(getFailedRequest).mockResolvedValue({
       ...failedRequest,
       msg: redeemMessage(true),
     });
-    vi.mocked(resolveIsInstant).mockRejectedValue(new Error("rpc error"));
+    vi.mocked(resolveIsInstant).mockRejectedValue(error);
 
     const { emitter, promise } = retryRequest(
       mockWalletClient,
       validParameters,
     );
 
-    const onFailedValidation = vi.fn();
-    emitter.on("tx-failed-validation", onFailedValidation);
+    const onUnexpectedError = vi.fn();
+    emitter.on("unexpected-error", onUnexpectedError);
 
     await promise;
 
-    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
-      "failed to read the request",
-    );
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(error);
     expect(writeContract).not.toHaveBeenCalled();
   });
 
@@ -414,26 +413,25 @@ describe("retryRequest", function () {
     expect(writeContract).not.toHaveBeenCalled();
   });
 
-  it("emits 'tx-failed-validation' when the request read fails", async function () {
-    vi.mocked(getFailedRequest).mockRejectedValue(new Error("rpc error"));
+  it("emits 'unexpected-error' when the request read fails", async function () {
+    const error = new Error("rpc error");
+    vi.mocked(getFailedRequest).mockRejectedValue(error);
 
     const { emitter, promise } = retryRequest(
       mockWalletClient,
       validParameters,
     );
 
-    const onFailedValidation = vi.fn();
-    emitter.on("tx-failed-validation", onFailedValidation);
+    const onUnexpectedError = vi.fn();
+    emitter.on("unexpected-error", onUnexpectedError);
 
     await promise;
 
-    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
-      "failed to read the request",
-    );
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(error);
     expect(writeContract).not.toHaveBeenCalled();
   });
 
-  it("emits 'tx-failed-validation' when the stored message is not a deposit or redeem request", async function () {
+  it("emits 'unexpected-error' when the stored message is not a deposit or redeem request", async function () {
     vi.mocked(getFailedRequest).mockResolvedValue({
       ...failedRequest,
       msg: encodePacked(["uint8", "uint256"], [3, 1n]),
@@ -444,13 +442,13 @@ describe("retryRequest", function () {
       validParameters,
     );
 
-    const onFailedValidation = vi.fn();
-    emitter.on("tx-failed-validation", onFailedValidation);
+    const onUnexpectedError = vi.fn();
+    emitter.on("unexpected-error", onUnexpectedError);
 
     await promise;
 
-    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
-      "failed to read the request",
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(
+      new Error("unsupported request message"),
     );
     expect(writeContract).not.toHaveBeenCalled();
   });

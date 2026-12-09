@@ -153,6 +153,29 @@ describe("requestDeposit", function () {
     expect(writeContract).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["address", "invalid router address"],
+    ["asset", "invalid asset"],
+  ] as const)(
+    "emits 'deposit-failed-validation' when %s is the zero address",
+    async function (field, reason) {
+      const { emitter, promise } = requestDeposit(mockWalletClient, {
+        ...validParameters,
+        [field]: zeroAddress,
+      });
+
+      const onFailedValidation = vi.fn();
+      emitter.on("deposit-failed-validation", onFailedValidation);
+
+      await promise;
+
+      expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(reason);
+      expect(getAssetData).not.toHaveBeenCalled();
+      expect(balanceOf).not.toHaveBeenCalled();
+      expect(writeContract).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(["operator", "receiver"] as const)(
     "emits 'deposit-failed-validation' and sends no transaction when %s is the zero address",
     async function (field) {
@@ -222,22 +245,21 @@ describe("requestDeposit", function () {
     });
   });
 
-  it("emits 'deposit-failed-validation' when balance read throws", async function () {
-    vi.mocked(balanceOf).mockRejectedValue(new Error("rpc error"));
+  it("emits 'unexpected-error' when balance read throws", async function () {
+    const error = new Error("rpc error");
+    vi.mocked(balanceOf).mockRejectedValue(error);
 
     const { emitter, promise } = requestDeposit(
       mockWalletClient,
       validParameters,
     );
 
-    const onFailedValidation = vi.fn();
-    emitter.on("deposit-failed-validation", onFailedValidation);
+    const onUnexpectedError = vi.fn();
+    emitter.on("unexpected-error", onUnexpectedError);
 
     await promise;
 
-    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
-      "failed to validate inputs",
-    );
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it("emits 'quote-failed' when quoteDeposit throws", async function () {

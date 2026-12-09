@@ -57,16 +57,10 @@ const runClaimUnstake = (
         return;
       }
 
-      const [unstakeRequest, latestBlock] =
-        (await Promise.all([
-          getUnstakeRequest(walletClient, { address, requestId }),
-          getBlock(walletClient),
-        ]).catch(() => undefined)) ?? [];
-
-      if (!unstakeRequest || !latestBlock) {
-        emitter.emit("tx-failed-validation", "failed to read the request");
-        return;
-      }
+      const [unstakeRequest, latestBlock] = await Promise.all([
+        getUnstakeRequest(walletClient, { address, requestId }),
+        getBlock(walletClient),
+      ]);
 
       if (isAddressEqual(unstakeRequest.share, zeroAddress)) {
         emitter.emit("tx-failed-validation", "request not found");

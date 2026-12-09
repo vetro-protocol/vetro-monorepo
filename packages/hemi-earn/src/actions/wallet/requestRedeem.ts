@@ -65,6 +65,14 @@ const canRequestRedeem = async function ({
     return { canRedeem: false, reason: "invalid shares amount" };
   }
 
+  if (!isAddressValid(address)) {
+    return { canRedeem: false, reason: "invalid router address" };
+  }
+
+  if (!isAddressValid(asset)) {
+    return { canRedeem: false, reason: "invalid asset" };
+  }
+
   if (!isAddressValid(operator)) {
     return { canRedeem: false, reason: "invalid operator" };
   }
@@ -118,10 +126,7 @@ const runRequestRedeem = (
         receiver,
         shares,
         walletClient,
-      }).catch(() => ({
-        canRedeem: false as const,
-        reason: "failed to validate inputs",
-      }));
+      });
 
       if (!validation.canRedeem) {
         emitter.emit("withdraw-failed-validation", validation.reason);

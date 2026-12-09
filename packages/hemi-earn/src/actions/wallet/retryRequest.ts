@@ -116,12 +116,7 @@ const runRetryRequest = (
         address,
         client: walletClient,
         requestId,
-      }).catch(() => null);
-
-      if (retryRequestData === null) {
-        emitter.emit("tx-failed-validation", "failed to read the request");
-        return;
-      }
+      });
 
       if (!retryRequestData) {
         emitter.emit("tx-failed-validation", "request not found");
