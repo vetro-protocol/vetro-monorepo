@@ -3,7 +3,7 @@ import { DEFAULT_SLIPPAGE } from "@vetro-protocol/core";
 import { SectionHeader } from "components/base/sectionHeader";
 import { useFlowNotices } from "components/flows/useFlowNotices";
 import { isEntryOf, type RedeemEntry } from "flows/meta";
-import { getClaimFlowStatus } from "flows/status";
+import { getClaimFlowStatus, getRedeemOutput } from "flows/status";
 import { useAmount } from "hooks/useAmount";
 import { useEthereumClient } from "hooks/useEthereumClient";
 import { useEthereumWalletClient } from "hooks/useEthereumWalletClient";
@@ -70,6 +70,18 @@ const getFormValues = ({
   toToken: bound?.meta.toToken ?? selectedToken,
 });
 
+const getBoundOutput = function (bound: RedeemEntry, decimals: number) {
+  const amount =
+    getRedeemOutput(bound.flow.getSnapshot()) ?? bound.meta.outputAmount;
+  return {
+    amount,
+    value:
+      amount === undefined
+        ? bound.meta.outputValue
+        : formatUnits(amount, decimals),
+  };
+};
+
 export function ClaimRedeemFlowDrawer({
   amountLocked,
   flowId,
@@ -86,7 +98,6 @@ export function ClaimRedeemFlowDrawer({
   const entry = useFlowEntry(flowId);
   const snapshot = useFlowSnapshot(flowId);
   const bound = entry && isEntryOf(entry, "gateway.redeem") ? entry : undefined;
-  const boundMeta = bound?.meta;
   const { failureDescription, notice } = useFlowNotices(snapshot);
 
   const { data: nativeBalanceData } = useNativeBalance(mainnet.id);
@@ -131,14 +142,15 @@ export function ClaimRedeemFlowDrawer({
     tokenOut: toToken.address,
   });
 
+  const boundOutput = bound && getBoundOutput(bound, toToken.decimals);
   const outputValue =
-    boundMeta?.outputValue ??
+    boundOutput?.value ??
     formatAmount({
       amount: redeemPreview,
       decimals: toToken.decimals,
       isError: isPreviewError,
     });
-  const outputBigInt = boundMeta ? boundMeta.outputAmount : redeemPreview;
+  const outputBigInt = boundOutput ? boundOutput.amount : redeemPreview;
 
   const minAmountOut =
     redeemPreview === undefined
