@@ -6,6 +6,7 @@ import { isEntryOf, type RedeemEntry } from "flows/meta";
 import { getClaimFlowStatus } from "flows/status";
 import { useAmount } from "hooks/useAmount";
 import { useEthereumClient } from "hooks/useEthereumClient";
+import { useEthereumWalletClient } from "hooks/useEthereumWalletClient";
 import { useFlowCommand } from "hooks/useFlowCommand";
 import {
   type RedeemRequest,
@@ -80,6 +81,7 @@ export function ClaimRedeemFlowDrawer({
   const { mutate: runFlow } = useStartFlow("gateway.redeem");
   const { t } = useTranslation();
   const { address: account } = useAccount();
+  const { data: walletClient } = useEthereumWalletClient();
   const publicClient = useEthereumClient();
   const entry = useFlowEntry(flowId);
   const snapshot = useFlowSnapshot(flowId);
@@ -189,7 +191,12 @@ export function ClaimRedeemFlowDrawer({
       retry(flowId);
       return;
     }
-    if (!account || !publicClient || minAmountOut === undefined) {
+    if (
+      !account ||
+      !walletClient ||
+      !publicClient ||
+      minAmountOut === undefined
+    ) {
       return;
     }
     const activity = {
@@ -232,6 +239,7 @@ export function ClaimRedeemFlowDrawer({
         type: "gateway.redeem",
       },
       publicClient,
+      walletClient,
     });
   };
 

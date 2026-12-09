@@ -4,6 +4,7 @@ import { useFlowNotices } from "components/flows/useFlowNotices";
 import { GeoRestrictedButton } from "components/geoRestrictedButton";
 import { RequireWalletConnected } from "components/requireWalletConnected";
 import { useEthereumClient } from "hooks/useEthereumClient";
+import { useEthereumWalletClient } from "hooks/useEthereumWalletClient";
 import { useFlowCommand } from "hooks/useFlowCommand";
 import { useStartFlow } from "hooks/useStartFlow";
 import type { TFunction } from "i18next";
@@ -46,6 +47,7 @@ export function CancelRedeemModal({
   const { mutate: retry } = useFlowCommand();
   const { mutate: runFlow } = useStartFlow("gateway.cancel-redeem-request");
   const { t } = useTranslation();
+  const { data: walletClient } = useEthereumWalletClient();
   const publicClient = useEthereumClient();
   const snapshot = useFlowSnapshot(flowId);
   const { failureDescription, notice } = useFlowNotices(snapshot);
@@ -67,7 +69,7 @@ export function CancelRedeemModal({
       retry(flowId);
       return;
     }
-    if (!publicClient) {
+    if (!walletClient || !publicClient) {
       return;
     }
     const activity = {
@@ -94,6 +96,7 @@ export function CancelRedeemModal({
         type: "gateway.cancel-redeem-request",
       },
       publicClient,
+      walletClient,
     });
   };
 

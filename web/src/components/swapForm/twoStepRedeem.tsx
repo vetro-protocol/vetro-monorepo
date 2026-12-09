@@ -8,6 +8,7 @@ import { SetMaxErc20Balance } from "components/setMaxErc20Balance";
 import { TokenDropdown } from "components/tokenDropdown";
 import { TokenSelectorReadOnly } from "components/tokenSelectorReadOnly";
 import { useEthereumClient } from "hooks/useEthereumClient";
+import { useEthereumWalletClient } from "hooks/useEthereumWalletClient";
 import { usePreviewRedeem } from "hooks/usePreviewRedeem";
 import { useStartFlow } from "hooks/useStartFlow";
 import { useSwapRequestRedeemFees } from "hooks/useSwapRequestRedeemFees";
@@ -69,6 +70,7 @@ export function TwoStepRedeem({
 
   const [isTutorialOpen, setIsTutorialOpen] = useState(false);
   const { address: account } = useAccount();
+  const { data: walletClient } = useEthereumWalletClient();
   const publicClient = useEthereumClient();
   const { mutate: runFlow } = useStartFlow("gateway.request-redeem");
 
@@ -145,6 +147,7 @@ export function TwoStepRedeem({
       needsApproval === undefined ||
       redeemPreview === undefined ||
       !account ||
+      !walletClient ||
       !publicClient
     ) {
       return;
@@ -189,6 +192,7 @@ export function TwoStepRedeem({
       },
       publicClient,
       replaces: isSwapEntry,
+      walletClient,
     });
   }
 
