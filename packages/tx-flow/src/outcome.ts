@@ -73,6 +73,9 @@ export const waitForOutcome = <Input, Results>(
       }
     });
     listen("flow-disposed", function () {
+      if (check(flow.getSnapshot())) {
+        return;
+      }
       stop();
       reject(new FlowDisposedError({ flowId: flow.getSnapshot().flowId }));
     });
