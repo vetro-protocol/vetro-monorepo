@@ -1,1 +1,1 @@
-export const DEFAULT_SLIPPAGE = 0;
+export const DEFAULT_SLIPPAGE = 0.1;

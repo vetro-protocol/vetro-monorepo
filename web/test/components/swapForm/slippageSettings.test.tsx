@@ -164,6 +164,17 @@ describe("SlippageSettings", function () {
     await expectPanelClosed();
   });
 
+  it("calls onChange with 0 when the user enters 0", async function () {
+    const { input, onChange, openPanel, screen } = await renderSettings();
+    await openPanel();
+    await input.fill("0");
+
+    await userEvent.keyboard("{Enter}");
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(0);
+    await expect.element(screen.getByText("Slippage 0%")).toBeVisible();
+  });
+
   it("does not call onChange when the value did not change", async function () {
     const { expectPanelClosed, input, onChange, openPanel } =
       await renderSettings(1.5);
