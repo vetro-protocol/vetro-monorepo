@@ -750,7 +750,7 @@ Returns all user's variable stake exit tickets to i.e. allow claiming the withdr
 The `owner` and `stakingVaultAddress` fields are returned in the checksummed format.
 
 `:address` must be a well-formed Ethereum address. Returns `404` if malformed.
-Returns `500` if the subgraph fails.
+Returns `502` if the subgraph fails.
 
 `claimableAt` is a string containing the timestamp in seconds.
 `cancelTxHash` and `claimTxHash` are always present and are `null` when unset. At
