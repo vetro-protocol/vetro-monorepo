@@ -7,7 +7,7 @@ import { hemiEarnRouterAddress } from "../../constants.ts";
 
 import { getAssetData } from "./getAssetData.ts";
 
-export async function getRemoteMaxDeposit(
+export const getRemoteMaxDeposit = async function (
   client: Client,
   {
     address = hemiEarnRouterAddress,
@@ -45,4 +45,4 @@ export async function getRemoteMaxDeposit(
     address: gateway,
     tokenIn: remoteAsset,
   });
-}
+};
