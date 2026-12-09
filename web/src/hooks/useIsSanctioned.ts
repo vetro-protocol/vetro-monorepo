@@ -5,9 +5,9 @@ import { useAccount } from "wagmi";
 
 import { useEthereumClient } from "./useEthereumClient";
 
-// The sanctions oracle is a contract deployed on Ethereum mainnet
+// The RedStone sanctions oracle is a contract deployed on Ethereum mainnet
 const sanctionsOracleAddress =
-  "0x40C57923924B5c5c5455c48D93317139ADDaC8fb" as const;
+  "0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4" as const;
 
 const sanctionsOracleAbi = [
   {
