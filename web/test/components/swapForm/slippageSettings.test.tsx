@@ -1,3 +1,4 @@
+import { DEFAULT_SLIPPAGE } from "@vetro-protocol/core";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -28,7 +29,7 @@ function Wrapper({ initialSlippage, onChange }: Props) {
   );
 }
 
-async function renderSettings(initialSlippage = 0) {
+async function renderSettings(initialSlippage = DEFAULT_SLIPPAGE) {
   const onChange = vi.fn();
   const screen = await render(
     <Wrapper initialSlippage={initialSlippage} onChange={onChange} />,
@@ -158,7 +159,7 @@ describe("SlippageSettings", function () {
 
     await userEvent.keyboard("{Escape}");
 
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(0);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(DEFAULT_SLIPPAGE);
     await expect.element(trigger).toHaveFocus();
     await expectPanelClosed();
   });
@@ -196,7 +197,7 @@ describe("SlippageSettings", function () {
 
     await trigger.click();
 
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(0);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(DEFAULT_SLIPPAGE);
     await expect.element(screen.getByText(/Slippage/)).not.toBeInTheDocument();
   });
 
@@ -283,7 +284,7 @@ describe("SlippageSettings", function () {
         <>
           <button type="button">Page</button>
           <Drawer ariaLabel="Claim" onClose={onDrawerClose}>
-            <Wrapper initialSlippage={0} onChange={onChange} />
+            <Wrapper initialSlippage={DEFAULT_SLIPPAGE} onChange={onChange} />
           </Drawer>
         </>,
       );

@@ -1,3 +1,4 @@
+import { DEFAULT_SLIPPAGE } from "@vetro-protocol/core";
 import {
   encodeDeposit,
   getMaxMint,
@@ -14,7 +15,7 @@ import {
 } from "../../../lib/args.ts";
 import { type GlobalOptions, createVetroClient } from "../../../lib/client.ts";
 import { printTransactionRequest } from "../../../lib/output.ts";
-import { DEFAULT_SLIPPAGE, applySlippage } from "../../../lib/slippage.ts";
+import { applySlippage } from "../../../lib/slippage.ts";
 import { readGatewayTokenConfig } from "../../../lib/tokenConfig.ts";
 import {
   getGatewayPeggedToken,
