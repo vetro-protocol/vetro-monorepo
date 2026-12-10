@@ -70,8 +70,8 @@ export const CampaignsBadge = function ({ poolId }: { poolId: string }) {
   const unavailableSources: CampaignSource[] = isError
     ? ["merkl", "stakeDao"]
     : data.unavailableSources;
-  if (campaigns.length === 0 && unavailableSources.length > 0) {
-    return (
+  const unavailableWarning =
+    unavailableSources.length > 0 ? (
       <Tooltip
         label={`${unavailableSources
           .map((source) => campaignSourceLabels[source])
@@ -79,11 +79,10 @@ export const CampaignsBadge = function ({ poolId }: { poolId: string }) {
       >
         <CircleWarningIcon size={20} />
       </Tooltip>
-    );
-  }
+    ) : null;
 
   if (campaigns.length === 0) {
-    return null;
+    return unavailableWarning;
   }
 
   const nowSeconds = dataUpdatedAt / 1000;
@@ -101,15 +100,7 @@ export const CampaignsBadge = function ({ poolId }: { poolId: string }) {
           nowSeconds={nowSeconds}
         />
       ))}
-      {unavailableSources.length > 0 ? (
-        <Tooltip
-          label={`${unavailableSources
-            .map((source) => campaignSourceLabels[source])
-            .join(" and ")} couldn't load`}
-        >
-          <CircleWarningIcon size={20} />
-        </Tooltip>
-      ) : null}
+      {unavailableWarning}
       {endingSoon.length > 0 ? (
         <Tooltip
           label={

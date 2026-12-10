@@ -215,6 +215,7 @@ The vetBTC gateway returns the same shape with that day's BTC price, e.g. `"pegB
 Returns the historical borrow APR for a given market and period.
 Valid periods are: "1w", "1m", "3m" and "1y".
 `:marketId` must be a known market id. Returns `400` if malformed and `404` if the market is unsupported.
+Returns `502` if the Morpho API fails.
 
 #### Sample Response for "1m"
 
@@ -240,6 +241,7 @@ Valid periods are: "1w", "1m", "3m" and "1y".
 
 Gets the amount of collateral assets in a given Morpho market.
 `:marketId` must be a known market id. Returns `400` if malformed and `404` if the market is unsupported.
+Returns `502` if the Morpho API fails.
 
 #### Sample Response
 
@@ -440,9 +442,11 @@ The API does not rate limit requests: configure a Cloudflare rate limiting rule 
 
 Returns the DEX pools that hold a VETRO token (a pegged token or its share token), on Curve, Uniswap and Sushi (Ethereum) and BrownFi (Hemi).
 
+When a source fails, the response is cached for 10 seconds instead of 60.
+
 - A pool and its range rows are cached as one unit. If a pool read fails, its last good value is used for up to 24 hours; a pool is removed when discovery no longer finds it. A venue whose read fails without a cached value is omitted, and the endpoint returns `500` only when every venue read fails.
 - A venue whose discovered pools all fail to read and have no usable cached values is also omitted; an empty discovery is a successful refresh.
-- If an incentive source (Merkl, campaign gauges or strategies) has no cached value and its read fails, the failure is reported and the response omits that source's rewards. The response is not edge-cached.
+- If an incentive source (Merkl, campaign gauges or strategies) has no cached value and its read fails, the failure is reported and the response omits that source's rewards.
 - `apr` is the pool APR from trading fees, as a percentage number (e.g. `1.8` means 1.8%). It is `null` when `tvlUsd` is `null`, or when `volumeUsd24h` is `null`.
 - `coins` lists each coin of the pool, with its `amount` in the pool in token units (not in raw units) and its `usdPrice` (`null` when the coin has no USD price). On a range row, `amount` is the part of the pool's liquidity inside the range.
 - `tvlUsd` is `null` when a coin of the pool has no USD price, or when the Curve API gives no finite total.
@@ -597,6 +601,8 @@ Returns the user's cost basis (in the vault asset's native smallest unit; decima
 ```
 
 ### `GET /variable-stake/apy`
+
+When a source fails, the response is cached for 10 seconds instead of 60.
 
 Returns the APY for each supported staking vault, indexed by staking vault address. This is a forward-looking figure computed from each vault's `rewardRate` (read from its `YieldDistributor` contract), annualized over the vault's `totalAssets()` and expressed as a continuous-compounding APY. A vault whose drip has ended (or whose rate or total assets are zero) returns a genuine `{ "apy": 0 }`. Each vault has its own warmed cache entry. When a vault's reads fail, the endpoint keeps serving its last good value for up to 24 hours. A vault with no cached or live value is **omitted** from the response rather than returned as `0`, so clients can render "-" for it — distinct from a real 0% APY. If no vault has a cached or live value, the endpoint returns `500`.
 

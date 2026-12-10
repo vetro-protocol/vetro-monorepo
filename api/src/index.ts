@@ -447,7 +447,7 @@ const readLiquidityPools = async function (c: Context<{ Bindings: Env }>) {
   sourceResults.forEach(function (result) {
     if (result.status === "rejected") {
       Sentry.captureException(result.reason);
-      c.header("Cache-Control", "no-store");
+      c.header("Cache-Control", "max-age=10");
     }
   });
   const nowSeconds = Math.floor(Date.now() / 1000);

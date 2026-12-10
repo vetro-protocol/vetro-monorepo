@@ -1,6 +1,7 @@
 import { type DexPoolReward, type Token } from "@vetro-protocol/core";
 import { type Address } from "viem";
 
+import { type CampaignSource } from "../config/campaignSources";
 import { type Dex } from "../config/dexes";
 
 export type PoolCoin = {
@@ -71,7 +72,7 @@ export type PoolCampaign = MerklPoolCampaign | StakeDaoPoolCampaign;
 
 export type PoolCampaignData = {
   campaigns: Record<string, PoolCampaign[]>;
-  unavailableSources: ("merkl" | "stakeDao")[];
+  unavailableSources: CampaignSource[];
 };
 
 export type GaugeEmission = {
