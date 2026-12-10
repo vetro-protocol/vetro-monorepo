@@ -223,6 +223,30 @@ describe("the on-chain checks", function () {
     ).rejects.toThrow("Not enough balance in treasury");
   });
 
+  it("fails the request approval with the reason of checkRequestRedeem, before it reads the allowance", async function () {
+    vi.mocked(gateway.checkRequestRedeem).mockResolvedValue(
+      "Withdrawal delay is not enabled",
+    );
+    const before = getBefore(gatewayRequestRedeemFlow.steps.approve);
+    await expect(
+      before(createContext({ input: requestInput, resendCount: 0 })),
+    ).rejects.toThrow("Withdrawal delay is not enabled");
+    expect(gateway.checkRequestRedeem).toHaveBeenCalledExactlyOnceWith(
+      {},
+      requestInput,
+    );
+    expect(erc20.allowance).not.toHaveBeenCalled();
+  });
+
+  it("reads the allowance for the request approval when checkRequestRedeem passes", async function () {
+    vi.mocked(gateway.checkRequestRedeem).mockResolvedValue(undefined);
+    vi.mocked(erc20.allowance).mockResolvedValue(5n);
+    const before = getBefore(gatewayRequestRedeemFlow.steps.approve);
+    await expect(
+      before(createContext({ input: requestInput, resendCount: 0 })),
+    ).resolves.toEqual({ allowance: 5n });
+  });
+
   it("fails the request with the reason of checkRequestRedeem", async function () {
     vi.mocked(gateway.checkRequestRedeem).mockResolvedValue(
       "Withdrawal delay is not enabled",
