@@ -34,6 +34,11 @@ const approvePeggedToken = approveStep((input: GatewayRequestRedeemInput) => ({
   token: input.peggedToken,
 }));
 
+const checkAndReadAllowance = async function (ctx: Ctx) {
+  await assertCanRequest(ctx);
+  return approvePeggedToken.before(ctx);
+};
+
 const validate = (input: GatewayRequestRedeemInput) =>
   validateRequestRedeem(input) ??
   (input.approveAmount < input.peggedTokenAmount
@@ -45,6 +50,7 @@ export const gatewayRequestRedeemFlow = defineFlow({
   steps: {
     approve: {
       ...approvePeggedToken,
+      before: checkAndReadAllowance,
       next: "request",
     },
     request: {
