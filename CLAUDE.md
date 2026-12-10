@@ -57,7 +57,7 @@ The `web/` app exposes the Swap, Earn, Borrow, Bridge, Liquidity, and Analytics 
 - **Contract address param**: Name the target contract's param `address` in new actions, as viem does. Some older actions use `vaultAddress`/`gatewayAddress`/`oftAddress`; don't copy those names.
 - **Write actions**: Return `{ emitter, promise }` via `to-promise-event`, even for single transactions. Wrap third-party write actions that return a bare hash instead of re-exporting them.
 - **Error paths**: Write-action tests cover every error event the action emits (validation, user rejection, failed transaction), as the sibling actions' tests do.
-- **README updates**: Update the README only when a package caller would have to change their code, e.g. a new, renamed or removed export, or a change to its non-obvious contract (a required param such as min-out, the events it emits). Don't update it for bug fixes or internal changes; put those in TSDoc, code comments or the PR description. Put param meanings in TSDoc on the params type. Keep the README to purpose, the main flow, one example, export names and non-obvious contracts.
+- **README**: Only purpose, export names and one example. Update it only when an export is added, renamed or removed. Never describe params or implementation; params go in TSDoc on the params type.
 - **Match sibling packages**: A new package or action follows the closest existing one (`earn`, `gateway`, `bridge`) in validation, error events, the order of steps and test coverage. Note each intended difference in the PR.
 - **Write action safety**:
   - Min-out params are required, with no `0n` default.
@@ -76,7 +76,7 @@ Endpoints:
 - **Caching**: Don't cache a response, with `cache()` or `Cache-Control`, when the server checks its values against live config or env vars. Clients would read stale values after a deploy.
 - **Upstream failures**: When an upstream fetch fails, keep the last good cached value. Never write partial data to the cache, and never return 200 with missing values replaced by zero. A response with a missing or non-finite value (`NaN`, a missing field, or `null` coerced to `0`) counts as a failure, unless the field is documented as nullable. A missing value may be `null` only when `api/README.md` documents the field as nullable and clients show it as unknown (e.g. `apr` and `volumeUsd24h` on `/liquidity/pools`).
 
-`api/README.md`: update it only when a client or operator would have to change their code or config, e.g. a new, renamed or removed endpoint, param or field, a changed type, a field that becomes nullable, a new status code, or a new, renamed or removed env var. Don't update it for bug fixes or internal changes; put those in code comments, TSDoc or the PR description. Keep it to URL, params, one sample response, units, nullability, status codes and staleness bounds (the oldest a value can be, not the cache or fallback mechanics behind it), plus what to set for each env var and what happens when it is unset.
+`api/README.md`: Only URL, params, one sample response, units, nullability, status codes, the maximum age of the data, and env vars. Update it only when one of these changes. Never describe implementation (caches, fallbacks, sources, order of reads); put that in the PR description.
 
 ### Subgraphs and indexers (`subgraphs/`)
 
