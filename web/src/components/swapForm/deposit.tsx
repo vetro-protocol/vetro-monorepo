@@ -311,7 +311,7 @@ export function Deposit({
         type: "gateway.deposit",
       },
       onEvents(emitter) {
-        emitter.on("flow-succeeded", onReset);
+        emitter.on("deposit-transaction-succeeded", onReset);
       },
       publicClient,
       replaces: isSwapEntry,
