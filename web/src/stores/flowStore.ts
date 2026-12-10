@@ -212,7 +212,7 @@ const abandonReplaced = function ({
   selectActiveFlows({ account, entries: getEntries() })
     .filter(
       (entry) =>
-        entry.flow.getSnapshot().status === "paused" && replaces(entry),
+        getRelease(entry.flow.getSnapshot()) === "abandon" && replaces(entry),
     )
     .forEach(function (entry) {
       entry.flow.send({ type: "abandon" });

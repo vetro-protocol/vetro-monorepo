@@ -434,6 +434,22 @@ describe("flowStore", function () {
     ]);
   });
 
+  it("keeps a paused flow with on-chain progress that the new flow replaces", function () {
+    const first = start(false);
+    const paused = lastFlow();
+    pause(paused, {
+      error: new Error("lost"),
+      hash: pendingState.hash,
+      status: "lost",
+    });
+    const flowId = startReplacing(() => true);
+    expect(paused.sent).toEqual([]);
+    expect(store.getFlowState().entries.map((entry) => entry.flowId)).toEqual([
+      first,
+      flowId,
+    ]);
+  });
+
   it("keeps a running flow that the new flow replaces", function () {
     const running = start(false);
     const flowId = startReplacing(() => true);
