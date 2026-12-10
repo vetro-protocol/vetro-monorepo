@@ -236,9 +236,13 @@ export const depositListeners = function ({
   emitter.on("approve-transaction-succeeded", invalidateAllowance);
   emitter.on("approve-transaction-reverted", invalidateAllowance);
   emitter.on("deposit-transaction-succeeded", (receipt) =>
-    applyMint({ ...params, receipt }),
+    entry.resumed ? invalidateMint(params) : applyMint({ ...params, receipt }),
   );
-  emitter.on("stake-transaction-succeeded", () => applyStake(params));
+  emitter.on("stake-transaction-succeeded", function () {
+    if (!entry.resumed) {
+      applyStake(params);
+    }
+  });
   emitter.on("flow-succeeded", () => watchReceivedToken(params));
   onFlowSettled(emitter, function () {
     invalidateMint(params);

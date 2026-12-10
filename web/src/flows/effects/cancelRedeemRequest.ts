@@ -9,7 +9,7 @@ import {
 
 export const cancelRedeemRequestListeners = function ({
   emitter,
-  entry: { flow, meta },
+  entry: { flow, meta, resumed },
   queryClient,
 }: FlowListenerParams<CancelRedeemEntry>) {
   const { account } = flow.getSnapshot();
@@ -20,6 +20,9 @@ export const cancelRedeemRequestListeners = function ({
   });
 
   emitter.on("cancel-transaction-succeeded", function () {
+    if (resumed) {
+      return;
+    }
     queryClient.setQueryData(
       keys.peggedBalance,
       addToBalance(meta.redeemableAmount),

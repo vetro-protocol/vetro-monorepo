@@ -91,6 +91,7 @@ type Entry<D, Meta> = {
   flow: RunningFlow<FlowTypes<D>["input"], FlowTypes<D>["results"]>;
   flowId: string;
   meta: Meta;
+  resumed: boolean;
 };
 
 export type DepositEntry = Entry<typeof gatewayDepositFlow, DepositMeta>;
