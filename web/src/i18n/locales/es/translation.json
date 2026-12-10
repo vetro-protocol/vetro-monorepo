@@ -628,7 +628,7 @@
         "stake-after-swap-tooltip": "Después del intercambio, sus {{peggedSymbol}} se ponen en stake en el fondo de rendimiento variable de Earn y usted recibe {{shareSymbol}}. Esto agrega hasta dos confirmaciones en su billetera.",
         "swap": "Intercambiar",
         "swap-and-stake": "Intercambiar y hacer stake",
-        "swap-in-progress": "Swap en curso",
+        "swap-in-progress": "Intercambio en curso",
         "swaps-paused": "Los intercambios están pausados para este token",
         "token-status-error": "No se pudo cargar el estado del token",
         "you-are-swapping": "Está intercambiando",
