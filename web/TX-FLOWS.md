@@ -12,7 +12,7 @@ This guide assumes that the package write actions exist. Each one returns the ha
 | --- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 1   | `src/flows/<name>.ts`                                       | The definition: `defineFlow` with the steps and a unique `type`. Approve steps use `approveStep.ts`.                      |
 | 2   | `src/flows/meta.ts`                                         | The meta type (UI data for the drawer), the `Entry` type, the unions.                                                     |
-| 3   | `src/stores/flowStore.ts`                                   | Add the definition to `definitions`.                                                                                      |
+| 3   | `src/flows/definitions.ts`                                  | Add the definition to `definitions`. `withGeoRestriction` wraps each one.                                                 |
 | 4   | `src/flows/effects/<name>.ts`, `src/flows/effects/index.ts` | Cache updates and query invalidations. Add the listeners to `listenersByType`.                                            |
 | 5   | A drawer or modal, `src/components/flows/flowHost.tsx`      | The UI of the running flow. Add an `isEntryOf` branch in `HostedFlow`. Its status function goes in `src/flows/status.ts`. |
 | 6   | The form                                                    | Start the flow with `useStartFlow(type)`.                                                                                 |
@@ -96,7 +96,7 @@ runFlow({
   meta: { /* DepositMeta */ type: "gateway.deposit" },
   onEvents: (emitter) => emitter.on("deposit-transaction-succeeded", onReset),
   publicClient,
-  replaces: isSwapEntry, // abandons a paused swap flow of the account
+  replaces: isSwapEntry, // abandons a paused swap flow of the account that has no on-chain progress
   walletClient,
 });
 ```
