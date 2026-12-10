@@ -84,7 +84,7 @@ Endpoints:
 
 ### Subgraphs and indexers (`subgraphs/`)
 
-- **README**: What it indexes, the meaning of its entities and fields, and setup and deploy commands.
+- **README**: What it indexes, the meaning of its entities and fields, setup (prerequisites, env vars, commands) and the deployment procedure.
 - **Requester**: Take the user from the event's account param, never from `tx.from`, which is the relayer or bundler for Safe and ERC-4337 wallets.
 - **Reading lists**: Never rely on the default `first` (100). Page with `paginateSubgraphQuery` or `paginateHasuraQuery` (`api/src/`), with a cursor on the full sort order. When the set can change between pages, such as open tickets, read an aggregate entity instead of summing the pages.
 - **Ordering**: Sort keys must give a total order. Break ties by block, log index and id.
