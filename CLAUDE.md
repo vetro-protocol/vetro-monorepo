@@ -57,7 +57,7 @@ The `web/` app exposes the Swap, Earn, Borrow, Bridge, Liquidity, and Analytics 
 - **Contract address param**: Name the target contract's param `address` in new actions, as viem does. Some older actions use `vaultAddress`/`gatewayAddress`/`oftAddress`; don't copy those names.
 - **Write actions**: Return `{ emitter, promise }` via `to-promise-event`, even for single transactions. Wrap third-party write actions that return a bare hash instead of re-exporting them.
 - **Error paths**: Write-action tests cover every error event the action emits (validation, user rejection, failed transaction), as the sibling actions' tests do.
-- **README**: Only purpose, export names and one example. Update it only when an export is added, renamed or removed. Never describe params or implementation; params go in TSDoc on the params type.
+- **README**: Only purpose, export names and one example. Update it only when an export is added, renamed or removed. Never describe params or implementation; params go in TSDoc on the params type. For cli: commands, flags and output format.
 - **Match sibling packages**: A new package or action follows the closest existing one (`earn`, `gateway`, `bridge`) in validation, error events, the order of steps and test coverage. Note each intended difference in the PR.
 - **Write action safety**:
   - Min-out params are required, with no `0n` default.
