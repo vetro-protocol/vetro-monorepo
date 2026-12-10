@@ -17,6 +17,7 @@ type StoredFlow = {
   flow: RunningFlow;
   flowId: string;
   meta: unknown;
+  resumed: boolean;
 };
 
 type FlowRecord = { meta: unknown; snapshot: FlowSnapshot };
@@ -129,8 +130,9 @@ export const createFlowStore = function <
     flow,
     flowId,
     meta,
+    resumed,
   }: StoredFlow & { flow: EngineFlow }) {
-    const stored: StoredFlow = { flow, flowId, meta };
+    const stored: StoredFlow = { flow, flowId, meta, resumed };
     disposers.set(flowId, flow.dispose);
     running.set(flowId, stored);
     updateEntries();
@@ -180,6 +182,7 @@ export const createFlowStore = function <
         flow: flow as unknown as EngineFlow,
         flowId,
         meta: record.meta,
+        resumed: true,
       });
     } catch (error) {
       // Keep a flow that cannot resume now, for example with no client for its
@@ -256,7 +259,12 @@ export const createFlowStore = function <
           keepLock({ flowId, release });
         }
       });
-      track({ flow: flow as unknown as EngineFlow, flowId, meta });
+      track({
+        flow: flow as unknown as EngineFlow,
+        flowId,
+        meta,
+        resumed: false,
+      });
       return {
         flow: flow as RunningFlow<Types["input"], Types["results"]>,
         flowId,

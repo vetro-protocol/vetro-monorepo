@@ -104,7 +104,7 @@ const onRedeemed = function ({
 
 export const redeemListeners = function ({
   emitter,
-  entry: { flow, meta },
+  entry: { flow, meta, resumed },
   queryClient,
 }: FlowListenerParams<RedeemEntry>) {
   const { account, input } = flow.getSnapshot();
@@ -115,7 +115,10 @@ export const redeemListeners = function ({
 
   emitter.on("approve-transaction-succeeded", invalidateAllowance);
   emitter.on("approve-transaction-reverted", invalidateAllowance);
-  emitter.on("redeem-transaction-succeeded", (receipt) =>
+  emitter.on("redeem-transaction-succeeded", function (receipt) {
+    if (resumed) {
+      return;
+    }
     onRedeemed({
       account,
       hasDelay: hasDelay(),
@@ -124,8 +127,8 @@ export const redeemListeners = function ({
       meta,
       queryClient,
       receipt,
-    }),
-  );
+    });
+  });
   onFlowSettled(emitter, function () {
     [
       ...(hasDelay() ? [keys.request] : [keys.allowance, keys.peggedBalance]),

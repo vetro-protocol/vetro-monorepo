@@ -13,7 +13,7 @@ import {
 
 export const requestRedeemListeners = function ({
   emitter,
-  entry: { flow },
+  entry: { flow, resumed },
   queryClient,
 }: FlowListenerParams<RequestRedeemEntry>) {
   const { account, input } = flow.getSnapshot();
@@ -33,6 +33,9 @@ export const requestRedeemListeners = function ({
   emitter.on("approve-transaction-succeeded", invalidateAllowance);
   emitter.on("approve-transaction-reverted", invalidateAllowance);
   emitter.on("request-transaction-succeeded", function (receipt) {
+    if (resumed) {
+      return;
+    }
     queryClient.setQueryData(
       keys.peggedBalance,
       addToBalance(-input.peggedTokenAmount),

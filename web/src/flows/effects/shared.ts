@@ -104,6 +104,10 @@ export const trackNativeBalance = function ({
     ) {
       return;
     }
+    if (entry.resumed) {
+      queryClient.invalidateQueries({ queryKey });
+      return;
+    }
     const state = snapshot.path.find(
       (visit) => visit.key === change.key,
     )?.state;
