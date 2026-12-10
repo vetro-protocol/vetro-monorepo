@@ -1,4 +1,5 @@
 import { useNativeBalance } from "@hemilabs/react-hooks/useNativeBalance";
+import { DEFAULT_SLIPPAGE } from "@vetro-protocol/core";
 import { SectionHeader } from "components/base/sectionHeader";
 import { useActivityTracking } from "hooks/useActivityTracking";
 import { useAmount } from "hooks/useAmount";
@@ -18,7 +19,7 @@ import { useTranslation } from "react-i18next";
 import type { TokenWithGateway } from "types";
 import { applyBps } from "utils/bigint";
 import { getInputError } from "utils/inputError";
-import { applySlippage, DEFAULT_SLIPPAGE } from "utils/slippage";
+import { applySlippage } from "utils/slippage";
 import { formatAmount, parseTokenUnits } from "utils/token";
 import { formatUnits, isAddressEqual, parseUnits } from "viem";
 

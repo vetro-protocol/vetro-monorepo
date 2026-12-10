@@ -12,6 +12,7 @@ export { vetroLinks } from "./links.ts";
 export { gatewayAddresses, gateways } from "./protocolGraph.ts";
 export { restrictedCountries } from "./restrictedCountries.ts";
 export { sanctionedCountries } from "./sanctionedCountries.ts";
+export { DEFAULT_SLIPPAGE } from "./slippage.ts";
 export {
   sVetBtcAddress,
   sVusdAddress,
