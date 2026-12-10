@@ -602,7 +602,7 @@ Returns the user's cost basis (in the vault asset's native smallest unit; decima
 
 ### `GET /variable-stake/apy`
 
-When a source fails, the response is cached for 10 seconds instead of 60.
+When a vault's read fails, the response is cached for 10 seconds instead of 60.
 
 Returns the APY for each supported staking vault, indexed by staking vault address. This is a forward-looking figure computed from each vault's `rewardRate` (read from its `YieldDistributor` contract), annualized over the vault's `totalAssets()` and expressed as a continuous-compounding APY. A vault whose drip has ended (or whose rate or total assets are zero) returns a genuine `{ "apy": 0 }`. Each vault has its own warmed cache entry. When a vault's reads fail, the endpoint keeps serving its last good value for up to 24 hours. A vault with no cached or live value is **omitted** from the response rather than returned as `0`, so clients can render "-" for it — distinct from a real 0% APY. If no vault has a cached or live value, the endpoint returns `500`.
 
