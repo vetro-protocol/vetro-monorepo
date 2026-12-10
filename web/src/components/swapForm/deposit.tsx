@@ -39,7 +39,7 @@ import { RedeemQueueSection } from "./redeemQueueSection";
 import { SlippageSettings } from "./slippageSettings";
 import { StakeSection } from "./stakeSection";
 import { SubmitButton } from "./submitButton";
-import { getSwapActivity } from "./swapActivity";
+import { getStakeActivityText, getSwapActivity } from "./swapActivity";
 import { SwapFees } from "./swapFees";
 import { TreasuryReserves } from "./treasuryReserves";
 import { useStakeAfterSwap } from "./useStakeAfterSwap";
@@ -98,10 +98,7 @@ const getTrackedSteps = function ({
     {
       activity: {
         page: "earn",
-        text: t("pages.earn.activity.deposit-text", {
-          amount: toAmount,
-          symbol: toToken.symbol,
-        }),
+        text: getStakeActivityText({ amount: toAmount, t, token: toToken }),
         title: `${t("nav.earn")} · ${t("pages.earn.stake.deposit")}`,
       },
       stepId: "stake",

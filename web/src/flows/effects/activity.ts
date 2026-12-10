@@ -4,7 +4,9 @@ import type { FlowEntry, TrackedStep } from "flows/meta";
 import { findVisit } from "flows/status";
 import { addActivity, updateActivity } from "stores/activityStore";
 import { unixNowTimestamp } from "utils/date";
-import type { Address, Hash } from "viem";
+import type { Address, Hash, TransactionReceipt } from "viem";
+
+import { getReceivedTexts } from "./receivedTexts";
 
 type LooseEmitter = {
   on: (event: string, listener: (...args: never[]) => void) => LooseEmitter;
@@ -18,11 +20,13 @@ const trackActivity = function ({
   account,
   activity,
   flow,
+  getText,
   stepId,
 }: {
   account: Address;
   activity: TrackedStep["activity"];
   flow: RunningFlow;
+  getText: (receipt: TransactionReceipt) => string | undefined;
   stepId: string;
 }) {
   // A flow that resumes after a reload emits no signature event again.
@@ -61,15 +65,19 @@ const trackActivity = function ({
         });
       },
     )
-    .on(`${stepId}-transaction-succeeded`, function () {
-      if (hash) {
-        updateActivity({
-          address: account,
-          txHash: hash,
-          updates: { status: "completed" },
-        });
-      }
-    })
+    .on(
+      `${stepId}-transaction-succeeded`,
+      function (receipt: TransactionReceipt) {
+        if (hash) {
+          const text = getText(receipt);
+          updateActivity({
+            address: account,
+            txHash: hash,
+            updates: { status: "completed", ...(text && { text }) },
+          });
+        }
+      },
+    )
     .on(`${stepId}-transaction-reverted`, markFailed)
     .on(`${stepId}-transaction-cancelled`, markFailed)
     .on(`${stepId}-transaction-replaced`, markFailed)
@@ -86,10 +94,20 @@ export const trackSteps = function ({
   const flow: RunningFlow = entry.flow;
   const { account } = flow.getSnapshot();
   entry.meta.tracked.forEach(function ({ activity, stepId, toast }) {
-    trackActivity({ account, activity, flow, stepId });
+    const getTexts = (receipt: TransactionReceipt) =>
+      getReceivedTexts({ entry, receipt, stepId });
+    trackActivity({
+      account,
+      activity,
+      flow,
+      getText: (receipt) => getTexts(receipt)?.text,
+      stepId,
+    });
     if (toast) {
-      loosen(flow).on(`${stepId}-transaction-succeeded`, () =>
-        showToast(toast),
+      loosen(flow).on(
+        `${stepId}-transaction-succeeded`,
+        (receipt: TransactionReceipt) =>
+          showToast(getTexts(receipt)?.toast ?? toast),
       );
     }
   });
