@@ -39,6 +39,7 @@ import { ClaimRedeemDrawer } from "./claimRedeemDrawer";
 import { RedeemQueueEmptyState } from "./redeemQueueEmptyState";
 import { RedeemQueueTable } from "./redeemQueueTable";
 import { SlippageSettings } from "./slippageSettings";
+import { getClaimActivityText } from "./swapActivity";
 import { type ClaimRedeemFlowStatus } from "./types";
 
 type Props = {
@@ -213,11 +214,12 @@ export function ClaimRedeemFlowDrawer({
     }
     const activity = {
       page: "swap" as const,
-      text: t("pages.swap.activity.claim-redeem-text", {
+      text: getClaimActivityText({
         fromAmount: fromInputValue,
-        fromSymbol: peggedToken.symbol,
+        fromToken: peggedToken,
+        t,
         toAmount: outputValue,
-        toSymbol: toToken.symbol,
+        toToken,
       }),
       title: `${t("nav.swap")} · ${t("pages.swap.redeem-queue.redeem")}`,
     };
