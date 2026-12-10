@@ -315,22 +315,21 @@ describe("cancelRequest", function () {
     expect(writeContract).not.toHaveBeenCalled();
   });
 
-  it("emits 'tx-failed-validation' when the request read fails", async function () {
-    vi.mocked(getFailedRequest).mockRejectedValue(new Error("rpc error"));
+  it("emits 'unexpected-error' when the request read fails", async function () {
+    const error = new Error("rpc error");
+    vi.mocked(getFailedRequest).mockRejectedValue(error);
 
     const { emitter, promise } = cancelRequest(
       mockWalletClient,
       validParameters,
     );
 
-    const onFailedValidation = vi.fn();
-    emitter.on("tx-failed-validation", onFailedValidation);
+    const onUnexpectedError = vi.fn();
+    emitter.on("unexpected-error", onUnexpectedError);
 
     await promise;
 
-    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
-      "failed to read the request",
-    );
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(error);
     expect(writeContract).not.toHaveBeenCalled();
   });
 
@@ -424,26 +423,25 @@ describe("cancelRequest", function () {
     expect(writeContract).toHaveBeenCalledOnce();
   });
 
-  it("emits 'tx-failed-validation' when the keeper lookup fails", async function () {
+  it("emits 'unexpected-error' when the keeper lookup fails", async function () {
+    const error = new Error("rpc error");
     vi.mocked(getFailedRequest).mockResolvedValue({
       ...failedRequest,
       msg: requestMessage(otherOperator),
     });
-    vi.mocked(readContract).mockRejectedValue(new Error("rpc error"));
+    vi.mocked(readContract).mockRejectedValue(error);
 
     const { emitter, promise } = cancelRequest(
       mockWalletClient,
       validParameters,
     );
 
-    const onFailedValidation = vi.fn();
-    emitter.on("tx-failed-validation", onFailedValidation);
+    const onUnexpectedError = vi.fn();
+    emitter.on("unexpected-error", onUnexpectedError);
 
     await promise;
 
-    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
-      "failed to read the request",
-    );
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(error);
     expect(writeContract).not.toHaveBeenCalled();
   });
 

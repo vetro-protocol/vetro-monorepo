@@ -1,6 +1,6 @@
 {
   "name": "@vetro-protocol/hemi-earn",
-  "version": "3.0.0",
+  "version": "4.1.0",
   "description": "Vetro Protocol Hemi Earn actions for viem.",
   "license": "MIT",
   "files": [
@@ -28,8 +28,10 @@
   },
   "dependencies": {
     "@vetro-protocol/earn": "workspace:*",
+    "@vetro-protocol/gateway": "workspace:*",
     "to-promise-event": "1.0.0",
-    "viem-erc20": "2.2.1"
+    "viem-erc20": "2.2.1",
+    "viem-erc4626": "1.2.0"
   },
   "devDependencies": {
     "@tsconfig/node24": "24.0.4",

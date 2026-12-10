@@ -144,7 +144,7 @@ it("returns this request's Merkl rewards when both venue and Merkl keys are miss
   expect(edgeCache.put).toHaveBeenCalledOnce();
 });
 
-it("returns uncached pools without Merkl rewards when an uncached Merkl read fails", async function () {
+it("caches pools for 10 seconds without Merkl rewards when an uncached Merkl read fails", async function () {
   const error = new Error("Merkl down");
   vi.mocked(getLiveOpportunities).mockRejectedValue(error);
   const kv = createFakeKv();
@@ -163,9 +163,12 @@ it("returns uncached pools without Merkl rewards when an uncached Merkl read fai
 
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual([pool]);
-  expect(response.headers.get("Cache-Control")).toContain("no-store");
+  expect(response.headers.get("Cache-Control")).toBe("max-age=10");
   expect(Sentry.captureException).toHaveBeenCalledWith(error);
-  expect(edgeCache.put).not.toHaveBeenCalled();
+  expect(edgeCache.put).toHaveBeenCalledOnce();
+  expect(edgeCache.put.mock.calls[0][1].headers.get("Cache-Control")).toBe(
+    "max-age=10",
+  );
   expect(await kv.get(liquidityMerklRewardsTask.key())).toBeNull();
 });
 
@@ -173,7 +176,7 @@ it.each([
   { read: getCampaignGauges, source: "campaign gauges" },
   { read: getGaugedStrategies, source: "strategies" },
 ])(
-  "keeps available Merkl rewards and skips edge caching when $source fail",
+  "keeps available Merkl rewards and caches for 10 seconds when $source fail",
   async function ({ read, source }) {
     const error = new Error(`${source} down`);
     vi.mocked(read).mockRejectedValue(error);
@@ -206,8 +209,11 @@ it.each([
       },
     ]);
     expect(Sentry.captureException).toHaveBeenCalledWith(error);
-    expect(response.headers.get("Cache-Control")).toContain("no-store");
-    expect(edgeCache.put).not.toHaveBeenCalled();
+    expect(response.headers.get("Cache-Control")).toBe("max-age=10");
+    expect(edgeCache.put).toHaveBeenCalledOnce();
+    expect(edgeCache.put.mock.calls[0][1].headers.get("Cache-Control")).toBe(
+      "max-age=10",
+    );
   },
 );
 
@@ -244,7 +250,7 @@ it("does not query or cache Merkl rewards when every cached pool has expired", a
       message: "No DEX pools to read Merkl rewards for",
     }),
   );
-  expect(response.headers.get("Cache-Control")).toContain("no-store");
-  expect(edgeCache.put).not.toHaveBeenCalled();
+  expect(response.headers.get("Cache-Control")).toBe("max-age=10");
+  expect(edgeCache.put).toHaveBeenCalledOnce();
   expect(await kv.get(liquidityMerklRewardsTask.key())).toBeNull();
 });

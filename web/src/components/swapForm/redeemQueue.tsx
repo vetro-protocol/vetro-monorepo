@@ -1,5 +1,5 @@
 import { useNativeBalance } from "@hemilabs/react-hooks/useNativeBalance";
-import type { FetchStatus, QueryStatus } from "@tanstack/react-query";
+import { DEFAULT_SLIPPAGE } from "@vetro-protocol/core";
 import { SectionHeader } from "components/base/sectionHeader";
 import { useActivityTracking } from "hooks/useActivityTracking";
 import { useAmount } from "hooks/useAmount";
@@ -19,7 +19,7 @@ import { useTranslation } from "react-i18next";
 import type { TokenWithGateway } from "types";
 import { applyBps } from "utils/bigint";
 import { getInputError } from "utils/inputError";
-import { applySlippage, DEFAULT_SLIPPAGE } from "utils/slippage";
+import { applySlippage } from "utils/slippage";
 import { formatAmount, parseTokenUnits } from "utils/token";
 import { formatUnits, isAddressEqual, parseUnits } from "viem";
 
@@ -126,19 +126,13 @@ function ActiveRedeemDrawer({
       title: `${t("nav.swap")} · ${t("pages.swap.redeem-queue.redeem")}`,
     });
 
-  const networkFeeQueryData = useSwapRedeemFees({
+  const networkFee = useSwapRedeemFees({
     amount: amountBigInt,
     approveAmount: undefined,
     fromToken: peggedToken,
     minAmountOut,
     tokenOut: toToken.address,
   });
-
-  const networkFee = {
-    data: networkFeeQueryData.fees,
-    fetchStatus: (amountBigInt > 0n ? "fetching" : "idle") as FetchStatus,
-    status: (networkFeeQueryData.isError ? "error" : "pending") as QueryStatus,
-  };
 
   const protocolFeeQueryData = useRedeemFee({
     gatewayAddress: peggedToken.gatewayAddress,

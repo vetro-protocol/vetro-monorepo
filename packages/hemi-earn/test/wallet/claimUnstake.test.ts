@@ -254,22 +254,21 @@ describe("claimUnstake", function () {
     expect(writeContract).not.toHaveBeenCalled();
   });
 
-  it("emits 'tx-failed-validation' when the request read fails", async function () {
-    vi.mocked(getUnstakeRequest).mockRejectedValue(new Error("rpc error"));
+  it("emits 'unexpected-error' when the request read fails", async function () {
+    const error = new Error("rpc error");
+    vi.mocked(getUnstakeRequest).mockRejectedValue(error);
 
     const { emitter, promise } = claimUnstake(
       mockWalletClient,
       validParameters,
     );
 
-    const onFailedValidation = vi.fn();
-    emitter.on("tx-failed-validation", onFailedValidation);
+    const onUnexpectedError = vi.fn();
+    emitter.on("unexpected-error", onUnexpectedError);
 
     await promise;
 
-    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
-      "failed to read the request",
-    );
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(error);
     expect(writeContract).not.toHaveBeenCalled();
   });
 
@@ -311,22 +310,21 @@ describe("claimUnstake", function () {
     expect(writeContract).toHaveBeenCalledOnce();
   });
 
-  it("emits 'tx-failed-validation' when the latest block cannot be read", async function () {
-    vi.mocked(getBlock).mockRejectedValue(new Error("rpc error"));
+  it("emits 'unexpected-error' when the latest block cannot be read", async function () {
+    const error = new Error("rpc error");
+    vi.mocked(getBlock).mockRejectedValue(error);
 
     const { emitter, promise } = claimUnstake(
       mockWalletClient,
       validParameters,
     );
 
-    const onFailedValidation = vi.fn();
-    emitter.on("tx-failed-validation", onFailedValidation);
+    const onUnexpectedError = vi.fn();
+    emitter.on("unexpected-error", onUnexpectedError);
 
     await promise;
 
-    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
-      "failed to read the request",
-    );
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(error);
     expect(writeContract).not.toHaveBeenCalled();
   });
 

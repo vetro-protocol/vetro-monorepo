@@ -77,6 +77,12 @@ ISO 3166-1 alpha-2 codes of the sanctioned countries. The Cloudflare rule for `a
 
 URLs of pages hosted by Vetro.
 
+### `DEFAULT_SLIPPAGE`
+
+`number`.
+
+The default slippage tolerance for Swap mint and redeem, as a percent.
+
 ### `stakingVaultAddresses`
 
 `sVusdAddress`, `sVetBtcAddress` and the `stakingVaultAddresses` array.

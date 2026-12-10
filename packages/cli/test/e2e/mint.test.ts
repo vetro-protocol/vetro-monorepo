@@ -79,7 +79,7 @@ describe("swap mint", function () {
     expect(minPeggedTokenOut).toBe((preview * 995n) / 1000n);
   });
 
-  it("requires the full preview when --slippage is omitted", async function () {
+  it("applies the default slippage when --slippage is omitted", async function () {
     const request = await runCli<TransactionRequest>(mintOnFork());
     const { args } = decodeFunctionData({
       abi: depositAbi,
@@ -91,7 +91,7 @@ describe("swap mint", function () {
       amountIn: parseUnits(swapAmount, usdc.decimals),
       tokenIn: usdc.address,
     });
-    expect(args[2]).toBe(preview);
+    expect(args[2]).toBe((preview * 999n) / 1000n);
   });
 
   it("encodes the deposit when --to is the gateway's pegged token", async function () {

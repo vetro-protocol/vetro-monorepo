@@ -109,7 +109,7 @@ const buildPool = function ({
   const hasGaugeReward = gaugeAddress !== undefined && gaugeApr > 0;
   return {
     address: checksumAddress(pool.address),
-    apr: tvlUsd === null ? null : (volume?.latestDailyApyPcent ?? 0),
+    apr: tvlUsd === null ? null : (volume?.latestDailyApyPcent ?? null),
     chainId: mainnet.id,
     coins: pool.coins.map((coin) => ({
       address: checksumAddress(coin.address),
@@ -135,7 +135,7 @@ const buildPool = function ({
         ]
       : [],
     tvlUsd,
-    volumeUsd24h: volume?.volumeUSD ?? 0,
+    volumeUsd24h: volume?.volumeUSD ?? null,
   };
 };
 
