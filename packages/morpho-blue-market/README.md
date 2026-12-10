@@ -64,31 +64,10 @@ emitter.on("borrow-assets-transaction-succeeded", (receipt) =>
 await promise;
 ```
 
-The same actions are also available via `.extend()` factories (`morphoBluePublicActions()`, `morphoBlueWalletActions()`) for callers who prefer viem's extension pattern.
-
 ## API
 
-From `@vetro-protocol/morpho-blue-market/actions`:
-
-- Public actions (reads):
-  - `getMarketParams({ address, client, marketId })` — the market's `MarketParams`: `collateralToken`, `irm`, `lltv`, `loanToken` and `oracle`.
-- Wallet actions (writes): each returns `{ emitter, promise }`. Every one takes the Morpho Blue contract `address` and the `marketId`. `approveAmount` is optional and defaults to the amount being supplied or repaid.
-  - `borrowAssets(walletClient, { address, amount, marketId, onBehalf, receiver })` — borrows `amount` of the loan token against `onBehalf`'s collateral and sends it to `receiver`.
-  - `repayAssets(walletClient, { address, amount, approveAmount?, marketId, onBehalf })` — repays `amount` of the loan token for `onBehalf`, approving it first if needed.
-  - `supplyCollateral(walletClient, { address, amount, approveAmount?, marketId, onBehalf })` — supplies `amount` of the collateral token for `onBehalf`, approving it first if needed.
-  - `supplyCollateralAndBorrow(walletClient, { address, approveAmount?, borrowAmount, collateralAmount, marketId, onBehalf, receiver })` — supplies `collateralAmount`, then borrows `borrowAmount` and sends it to `receiver`. `approveAmount` defaults to `collateralAmount`.
-  - `withdrawCollateral(walletClient, { address, amount, marketId, onBehalf, receiver })` — withdraws `amount` of `onBehalf`'s collateral to `receiver`.
-- Calldata encoders: each returns the calldata of one write without sending anything. They take `marketParams` instead of `address` and `marketId`.
-  - `encodeBorrowAssets({ amount, marketParams, onBehalf, receiver })` — `borrow`.
-  - `encodeRepayAssets({ amount, marketParams, onBehalf })` — `repay`.
-  - `encodeSupplyCollateral({ amount, marketParams, onBehalf })` — `supplyCollateral`.
-  - `encodeWithdrawCollateral({ amount, marketParams, onBehalf, receiver })` — `withdrawCollateral`.
-
-From `@vetro-protocol/morpho-blue-market`:
-
-- `getMarketParams` — the same read, also exported from the root.
-- `marketIds` — the ids of the markets that Vetro enables, on Ethereum mainnet.
-- `morphoBlueAddress` — the address of the Morpho Blue contract on Ethereum mainnet.
-- `morphoBluePublicActions()` / `morphoBlueWalletActions()` — viem extension factories that wire the same actions onto a client via `.extend()`.
-- `morphoBlueAbi` — the minimal ABI subset used by the package.
-- Types: `BorrowAssetsEvents`, `MarketParams`, `RepayAssetsEvents`, `SupplyCollateralAndBorrowEvents`, `SupplyCollateralEvents`, `WithdrawCollateralEvents`.
+- Public action: `getMarketParams`.
+- Wallet actions: `borrowAssets`, `repayAssets`, `supplyCollateral`, `supplyCollateralAndBorrow`, and `withdrawCollateral`. Each returns `{ emitter, promise }`.
+- Calldata encoders: `encodeBorrowAssets`, `encodeRepayAssets`, `encodeSupplyCollateral`, and `encodeWithdrawCollateral`.
+- Constants: `marketIds`, `morphoBlueAddress`, and `morphoBlueAbi`.
+- Types: `MarketParams`, `BorrowAssetsEvents`, `RepayAssetsEvents`, `SupplyCollateralAndBorrowEvents`, `SupplyCollateralEvents`, and `WithdrawCollateralEvents`.

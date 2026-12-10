@@ -96,13 +96,8 @@ For insufficient native balance, `send-failed-validation` reports
 
 ## API
 
-- Public actions (reads), exported from `/actions`:
-  - `quoteSend(client, { amount, destinationChainId, minAmount?, oftAddress, recipient })` — the LayerZero messaging fee for a send, as `{ lzTokenFee, nativeFee }`.
-  - `approvalRequired(client, { oftAddress })` — reads `approvalRequired()` on the OFT/OFTAdapter.
-  - `token(client, { oftAddress })` — the underlying ERC20 wrapped by an OFTAdapter.
-- Wallet action (write), exported from `/actions`: `send(walletClient, { amount, approveAmount?, destinationChainId, minAmount?, oftAddress, recipient })` — runs the full bridge flow (auto-approval + send) and returns `{ emitter, promise }`. `approveAmount` defaults to `amount`. The action quotes the LayerZero fee itself, and any refund goes to the wallet account.
-- `encodeSend({ amount, destinationChainId, fee, minAmount?, recipient, refundAddress })` — synchronous helper that returns the encoded `send` calldata. The caller must pre-quote the LayerZero fee (e.g. with `quoteSend`) and pass it in as `fee`.
-- `minAmount` defaults to `amount` in `quoteSend`, `send` and `encodeSend`. When `amount` has dust below the OFT's shared decimals, `quoteSend` throws `SlippageExceeded`, and `send` emits `unexpected-error` without sending a transaction. Round `amount` down or pass a lower `minAmount`.
-- `bridgePublicActions()` / `bridgeWalletActions()` — viem extension factories that wire the same actions onto a client via `.extend()`.
-- `oftAbi` — the minimal ABI subset used by the package (`send`, `quoteSend`, `approvalRequired`, `token`).
-- Types: `SendEvents`.
+- Public actions: `approvalRequired`, `quoteSend`, and `token`.
+- Wallet action: `send`, which returns `{ emitter, promise }`.
+- Calldata encoder: `encodeSend`.
+- Export: `oftAbi`.
+- Type: `SendEvents`.

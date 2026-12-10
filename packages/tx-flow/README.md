@@ -198,67 +198,13 @@ flows.start("tunnel.withdraw", {
 
 The app sends `continue` when the chain is ready, for example on a "Prove" click. The next `before` checks the chain again, so an early `continue` pauses the flow with no transaction.
 
-## Steps
+## API
 
-| Kind   | The step                                                                                                                 |
-| ------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `tx`   | Sends a transaction with `send`, and waits for its receipt.                                                              |
-| `sign` | Gets a signature with `sign`. Later steps read it in `ctx.signatures[stepId]`.                                           |
-| `gate` | Waits for something outside the flow, such as a time, a relay or a proof. The flow stops until the app sends `continue`. |
-
-| Key               | Use                                                                                                      |
-| ----------------- | -------------------------------------------------------------------------------------------------------- |
-| `before(ctx)`     | Reads and checks. Its value is the `data` of the other hooks, and it goes into the snapshot.             |
-| `skip(ctx, data)` | `true` skips the step.                                                                                   |
-| `send(ctx, data)` | `tx` only. Returns the hash. Send with `ctx.walletClient`.                                               |
-| `sign(ctx, data)` | `sign` only. Returns the signature.                                                                      |
-| `next`            | A step id, or `(ctx, { data, receipt }) => id \| "done"`. With no `next`, the flow ends after this step. |
-| `chainId`         | The chain of the step, a number or `(input) => number`. The engine switches the wallet to it.            |
-
-Give `before` a typed parameter (`StepContext<Input>`). TypeScript then knows the type of `data` in the other hooks, and of `results[stepId]`.
-
-`ctx` has `account`, `chainId`, `input`, `publicClients` (by chain id), `walletClient`, `results` (the `before` data of each step), `receipts`, `signatures`, `retries` (0 on the first send) and `visit` (0 on the first visit of the step).
-
-Flow options:
-
-| Option        | Default    | Use                                                    |
-| ------------- | ---------- | ------------------------------------------------------ |
-| `maxVisits`   | 50         | The maximum number of visits of each step (for loops). |
-| `lostAfterMs` | 180 000 ms | A pending transaction with no receipt becomes `lost`.  |
-
-## Running flows
-
-`flows.start(type, { clients, input, meta, from?, chainId? })` starts the definition of that `type`, and returns `{ flow, flowId }`. TypeScript infers the types from `definitions`, and checks `type`, `input` and `from` against them. `meta` is any JSON value (or bigints) that the app saves with the flow, for example a label. `createFlowStore` throws when two definitions have the same `type`. Give a public client for each chain of the flow, and a wallet client for each chain where it sends or signs. `start` and `restore` also check the clients at runtime. They throw when a client is missing, has no account, is on another chain than its key, or has another account.
-
-A flow has:
-
-- `getSnapshot()`: the current snapshot.
-- `on` / `off`: typed events. The names come from the step ids, for example `user-signed-deposit`, `deposit-transaction-succeeded`, `approve-skipped`, `cooldown-waiting`, `flow-paused` and `flow-succeeded`. The `change` event comes on each change of the snapshot. `flow-succeeded` and `flow-abandoned` tell that the flow ended. `flow-disposed` comes when the store removes the flow, and `unexpected-error` comes on a defect of the engine.
-- `can(command)` / `send(command)`: `{ type: "retry" | "continue" | "abandon" }`.
-
-`waitForOutcome(flow)` waits for one attempt. It resolves on success or at a gate. It rejects with `FlowPausedError` when the flow pauses, with `FlowAbandonedError` when the flow is abandoned, with `FlowDisposedError` when the store removes the flow, and with the error of `unexpected-error`.
-
-The store saves each change in `storage`, with one entry for each account (`<key>:<account>`). `restore(clients)` resumes the saved flows of the account of the wallet clients. `remove(flowId)` stops the flow in this tab and deletes its saved copy. Other methods: `get(flowId)`, `list()`, `onFlow(listener)` and `subscribe(listener)`.
-
-Change the `type` of a definition when its steps or its input change, so `restore` does not resume an old snapshot with the new steps.
-
-## Tracking
-
-The engine tracks each transaction until its receipt, with viem `waitForTransactionReceipt`:
-
-- **Speed up:** the step continues with the new hash.
-- **Cancel in the wallet** (a transaction of 0 to the account itself, with the same nonce): the flow pauses with `cancelled`.
-- **Replacement** (another transaction with the same nonce): the flow pauses with `replaced`.
-- **Revert:** the flow pauses with `reverted`.
-- **No receipt after `lostAfterMs`:** the flow pauses with `lost`. A retry checks the same hash again.
-
-## Errors
-
-The package exports `FlowDisposedError`. Check the other errors by `name`. A `FlowError` has a `code`: `wrong-chain`, `wrong-account`, `interrupted` (the page closed while the wallet was open), `empty-result`, `definition-failed`, `invalid-snapshot` or `receipt-timeout`. An error in a saved snapshot comes back as an `Error` with its `name` and `code`.
+- `createFlowStore` creates persistent flow stores.
+- `defineFlow` defines a typed flow.
+- `waitForOutcome` waits for success or a paused gate.
+- `FlowDisposedError` identifies a disposed flow.
 
 ## Tests
 
-`pnpm test` checks the types and runs all the tests:
-
-- `test/`: the unit tests and the type tests (`types.test-d.ts`).
-- `test/e2e/`: the flows on anvil. They need the `anvil` binary of Foundry.
+`pnpm test`

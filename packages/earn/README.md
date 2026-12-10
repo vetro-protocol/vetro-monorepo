@@ -51,39 +51,10 @@ const pending = await getPendingRequests(publicClient, {
 });
 ```
 
-The same actions are also available via `.extend()` factories (`earnPublicActions()`, `earnWalletActions()`) for callers who prefer viem's extension pattern.
-
 ## API
 
-- Public actions (reads), exported from `/actions`. `address` is the staking vault, except in `getPeriodFinish` and `getRewardRate`, where it is the vault's yield distributor:
-  - `getActiveRequestIds(client, { account, address })` — open withdraw request IDs for `account`.
-  - `getClaimableRequests(client, { account, address })` — the claimable requests of `account`, as the tuple `[requestIds, assets]` of two parallel arrays.
-  - `getCooldownDuration(client, { address })` — cooldown length in seconds.
-  - `getCooldownEnabled(client, { address })` — whether the cooldown is enforced.
-  - `getInstantWithdrawWhitelist(client, { account, address })` — whether `account` is allowed to bypass the cooldown.
-  - `getPendingRequests(client, { account, address })` — the pending requests of `account`, as the tuple `[requestIds, assets, claimableAt]` of three parallel arrays.
-  - `getPeriodFinish(client, { address })` — timestamp, in seconds, at which the current yield drip ends.
-  - `getRequestDetails(client, { address, requestId })` — details for a specific request ID.
-  - `getRewardRate(client, { address })` — WAD-scaled amount of yield dripped per second into the vault.
-  - `getTotalAssetsInCooldown(client, { address })` — assets locked across all pending requests.
-  - `getYieldDistributor(client, { address })` — address of the vault's yield distributor.
-- Wallet actions (writes), exported from `/actions`. Each returns `{ emitter, promise }`:
-  - `deposit(walletClient, { approveAmount?, assets, receiver, token, vaultAddress })` — `token` is the underlying token that gets approved. `approveAmount` is optional and defaults to `assets`.
-  - `requestRedeem(walletClient, { owner, shares, vaultAddress })`.
-  - `requestWithdraw(walletClient, { assets, owner, vaultAddress })`.
-  - `claimWithdraw(walletClient, { receiver, requestId, vaultAddress })`.
-  - `claimWithdrawBatch(walletClient, { receiver, requestIds, vaultAddress })`.
-  - `cancelWithdraw(walletClient, { requestId, vaultAddress })`.
-- Calldata encoders, exported from `/actions`: each returns the calldata of one write without sending anything, so a caller can sign and broadcast it elsewhere, or batch it into a multicall:
-  - `encodeCancelWithdraw({ requestId })` — `cancelWithdraw(requestId)`.
-  - `encodeClaimWithdraw({ receiver, requestId })` — `claimWithdraw(requestId, receiver)`.
-  - `encodeClaimWithdrawBatch({ receiver, requestIds })` — `claimWithdrawBatch(requestIds, receiver)`.
-  - `encodeDeposit({ assets, receiver })` — `deposit(assets, receiver)`. Unlike `deposit`, it does not approve the pegged token first. It throws when `assets` is not greater than 0 or `receiver` is not a valid address.
-  - `encodeRedeem({ owner, receiver, shares })` — `redeem(shares, receiver, owner)`. The vault accepts it only when the cooldown is disabled or `owner` is on the instant-withdraw whitelist. It throws when `shares` is not greater than 0 or an address is not valid.
-  - `encodeRequestRedeem({ owner, shares })` — `requestRedeem(shares, owner)`.
-  - `encodeRequestWithdraw({ assets, owner })` — `requestWithdraw(assets, owner)`.
-  - `encodeWithdraw({ assets, owner, receiver })` — `withdraw(assets, receiver, owner)`. The vault accepts it only when the cooldown is disabled or `owner` is on the instant-withdraw whitelist. It throws when `assets` is not greater than 0 or an address is not valid.
-- `earnPublicActions()` / `earnWalletActions()` — viem extension factories that wire the same actions onto a client via `.extend()`.
-- `stakingVaultAbi` — the minimal ABI subset used by the package.
-- Constants: `sVusdAddress`, `sVetBtcAddress`, `stakingVaultAddresses`.
-- Types: `CancelWithdrawEvents`, `ClaimWithdrawBatchEvents`, `ClaimWithdrawEvents`, `CooldownRequest`, `DepositEvents`, `RequestRedeemEvents`, `RequestWithdrawEvents`.
+- Public actions: `getActiveRequestIds`, `getClaimableRequests`, `getCooldownDuration`, `getCooldownEnabled`, `getInstantWithdrawWhitelist`, `getPendingRequests`, `getPeriodFinish`, `getRequestDetails`, `getRewardRate`, `getTotalAssetsInCooldown`, and `getYieldDistributor`.
+- Wallet actions: `cancelWithdraw`, `claimWithdraw`, `claimWithdrawBatch`, `deposit`, `requestRedeem`, and `requestWithdraw`. Each returns `{ emitter, promise }`.
+- Calldata encoders: `encodeCancelWithdraw`, `encodeClaimWithdraw`, `encodeClaimWithdrawBatch`, `encodeDeposit`, `encodeRedeem`, `encodeRequestRedeem`, `encodeRequestWithdraw`, and `encodeWithdraw`.
+- Constants: `sVusdAddress`, `sVetBtcAddress`, `stakingVaultAddresses`, and `stakingVaultAbi`.
+- Types: `CancelWithdrawEvents`, `ClaimWithdrawBatchEvents`, `ClaimWithdrawEvents`, `CooldownRequest`, `DepositEvents`, `RequestRedeemEvents`, and `RequestWithdrawEvents`.
