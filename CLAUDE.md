@@ -54,7 +54,7 @@ The `web/` app exposes the Swap, Earn, Borrow, Bridge, Liquidity, and Analytics 
 
 ### Docs
 
-- **READMEs**: A README is an overview: what the workspace is, how to set it up and use it, and its contract. Update it only when someone using the workspace (a caller, an operator, a developer running it) needs to know about the change to keep using it correctly. Put the non-obvious why in a comment or TSDoc next to the code, and the rest in the PR description.
+- **READMEs**: A README is an overview: what the workspace is, how to set it up and use it, and its contract. Update it only when someone using the workspace (a caller, an operator, a developer running it) needs to know about the change to keep using it correctly. Put the non-obvious why in a comment or TSDoc next to the code, and the rest in the PR description. The workspace lines below say what a README must keep, not all it may hold: keep anything else that passes the test.
 
 ### Packages (`packages/`)
 
