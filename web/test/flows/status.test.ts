@@ -3,6 +3,7 @@ import {
   encodeAbiParameters,
   encodeEventTopics,
   erc20Abi,
+  type Transaction,
   type TransactionReceipt,
 } from "viem";
 import { describe, expect, it } from "vitest";
@@ -41,6 +42,12 @@ const states = {
   pending: { hash, history: [], since: 1, status: "pending" },
   preparing: { status: "preparing" },
   rejected: { error: new Error("x"), status: "rejected" },
+  replaced: {
+    hash,
+    receipt,
+    status: "replaced",
+    transaction: {} as Transaction,
+  },
   reverted: { hash, receipt, status: "reverted" },
   signing: { status: "signing" },
   skipped: { status: "skipped" },
@@ -54,6 +61,7 @@ const failureStates: StateName[] = [
   "failed",
   "lost",
   "rejected",
+  "replaced",
   "reverted",
 ];
 

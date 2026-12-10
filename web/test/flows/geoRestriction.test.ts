@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { definitions } from "../../src/flows/definitions";
 import { withGeoRestriction } from "../../src/flows/geoRestriction";
 import { isGeoRestricted } from "../../src/utils/geoRestriction";
 
@@ -62,4 +63,22 @@ describe("withGeoRestriction", function () {
       definition.steps.wait,
     );
   });
+});
+
+describe("the flow definitions", function () {
+  const steps = definitions.flatMap(({ steps: byId, type }) =>
+    Object.entries(byId)
+      .filter(([, step]) => step.kind !== "gate")
+      .map(([id, step]) => [`${type} ${id}`, step.before] as const),
+  );
+
+  it.each(steps)(
+    "fail the %s step when the region is restricted",
+    async function (_, before) {
+      vi.mocked(isGeoRestricted).mockReturnValue(true);
+      await expect(
+        (before as (ctx: never) => Promise<unknown>)(context),
+      ).rejects.toThrow("Wallet actions are restricted in this region");
+    },
+  );
 });

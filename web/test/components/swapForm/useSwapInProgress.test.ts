@@ -21,10 +21,14 @@ const createEntry = ({
 const deposit = { type: "gateway.deposit" } as const;
 
 describe("isSwapInProgress", function () {
-  it("is true for a running swap", function () {
-    expect(
-      isSwapInProgress(createEntry({ meta: deposit, status: "running" })),
-    ).toBe(true);
+  it.each<Partial<FlowMeta>>([
+    deposit,
+    { type: "gateway.request-redeem" },
+    { source: "form", type: "gateway.redeem" },
+  ])("is true for a running swap of %j", function (meta) {
+    expect(isSwapInProgress(createEntry({ meta, status: "running" }))).toBe(
+      true,
+    );
   });
 
   it("is false for a paused swap", function () {

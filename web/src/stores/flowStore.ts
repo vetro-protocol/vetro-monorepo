@@ -7,12 +7,8 @@ import {
   type WalletClient,
 } from "@vetro-protocol/tx-flow";
 import type { ToastData } from "components/base/toast";
+import { definitions } from "flows/definitions";
 import { listenToFlow } from "flows/effects";
-import { gatewayCancelRedeemRequestFlow } from "flows/gatewayCancelRedeemRequest";
-import { gatewayDepositFlow } from "flows/gatewayDeposit";
-import { gatewayRedeemFlow } from "flows/gatewayRedeem";
-import { gatewayRequestRedeemFlow } from "flows/gatewayRequestRedeem";
-import { withGeoRestriction } from "flows/geoRestriction";
 import type { FlowEntry, FlowForm, FlowMeta } from "flows/meta";
 import {
   findFormFlow,
@@ -96,13 +92,6 @@ export const showFlowToast = (toast: Omit<ToastData, "id">) =>
 
 export const dismissToast = (id: number | string) =>
   dispatch({ id, type: "toast-dismissed" });
-
-const definitions = [
-  gatewayCancelRedeemRequestFlow,
-  gatewayDepositFlow,
-  gatewayRedeemFlow,
-  gatewayRequestRedeemFlow,
-].map(withGeoRestriction);
 
 export type FlowType = (typeof definitions)[number]["type"];
 
