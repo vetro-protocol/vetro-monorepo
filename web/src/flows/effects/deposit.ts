@@ -175,6 +175,9 @@ const invalidateStake = async function ({ entry, queryClient }: Params) {
     ),
   ];
   keys.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
+  if (entry.resumed) {
+    queryClient.removeQueries({ queryKey: costBasisQueryKey(account) });
+  }
   await queryClient.refetchQueries({
     queryKey: tokenBalanceQueryKey(
       { address: stakingVaultAddress, chainId: mainnet.id },
