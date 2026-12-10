@@ -11,8 +11,7 @@ The API serves data for the Vetro web application.
 - Unix timestamps from JSON history endpoints are milliseconds; request fields
   that say "seconds" use Unix seconds.
 - `period` is one of `1w`, `1m`, `3m`, or `1y`.
-- Age estimates exclude delays before data becomes available to the API.
-  Historical series can omit the live point if it is unavailable.
+- Historical series can omit the live point if it is unavailable.
 
 ## Data endpoints
 
@@ -23,8 +22,7 @@ unknown gateway.
 
 Returns monetary values in the pegged token's smallest unit. `ratio` is
 `(total / supply) * 100`; it is `0` when supply is `0`. `surplus` is signed and
-can be negative. Maximum age: about 6 minutes normally; up to 24 hours and
-1 minute after a failure.
+can be negative.
 
 ```json
 {
@@ -39,15 +37,12 @@ can be negative. Maximum age: about 6 minutes normally; up to 24 hours and
 
 ### `GET /analytics/collateralization-ratio/:gatewayAddress`
 
-Deprecated alias of `/analytics/balance-sheet/:gatewayAddress`; the same age
-bounds apply.
+Deprecated alias of `/analytics/balance-sheet/:gatewayAddress`.
 
 ### `GET /analytics/tvl/:gatewayAddress`
 
 Known gateway address. `minted` is in the pegged token's smallest unit.
 Returns `400` for a malformed address and `404` for an unknown gateway.
-Maximum age: about 2 minutes normally; up to 24 hours and 1 minute after a
-failure.
 
 ```json
 { "minted": "11425000000000000000000000" }
@@ -57,8 +52,6 @@ failure.
 
 Known gateway address. `staked` is in the pegged token's smallest unit.
 Returns `400` for a malformed address and `404` for an unknown gateway.
-Maximum age: about 2 minutes normally; up to 24 hours and 1 minute after a
-failure.
 
 ```json
 { "staked": "4200000000000000000000000" }
@@ -71,10 +64,6 @@ Known gateway address. The array contains the treasury's whitelisted tokens.
 `latestPrice` uses `priceDecimals`. `updatedAt` is a Unix timestamp in seconds
 and `stalePeriod` is in seconds. A strategy's `apy` and `source` are optional.
 Returns `400` for a malformed address and `404` for an unknown gateway.
-Maximum age: about 6 minutes normally; up to 24 hours and 1 minute after a
-failure.
-Strategy APY can be up to 1 hour older and strategy `source` up to 24 hours
-older than the rest of the response.
 
 ```json
 [
@@ -111,9 +100,6 @@ percentages. For an unknown strategy yield, the item's `apy` and
 `projectedYield` are absent; `total.apy` and `total.projectedYield` are
 nullable. Strategy `source` is optional. Returns `400` for a malformed address,
 `404` for an unknown gateway, and `500` for an invalid held-token oracle price.
-Maximum age: about 6 minutes normally; up to 24 hours and 1 minute after a
-failure.
-Strategy APY and `source` can be older as described for `/analytics/treasury`.
 
 ```json
 {
@@ -153,9 +139,7 @@ Known gateway address. Monetary values use the pegged token's smallest unit;
 APY and APR values are percentages. `backendApy`, `backendYield`, `netRevenue`,
 `stakerApr`, and `stakerPayouts` are nullable. Returns `400` for a malformed
 address, `404` for an unknown gateway, and `500` for an invalid held-token
-oracle price or missing staking vault. Maximum age: about 6 minutes normally;
-up to 24 hours and 1 minute after a failure. Strategy APY can be older as
-described for `/analytics/treasury`.
+oracle price or missing staking vault.
 
 ```json
 {
@@ -176,8 +160,7 @@ Known gateway address and valid `period`. Returns UTC-daily records and, when
 available, a live point. `timestamp` is milliseconds. `pegBaseUsdPrice`,
 `peggedTokenAddress`, and each token's `price` and `unitPrice` are nullable.
 Returns `400` for malformed parameters, `404` for an unknown gateway, and
-`502` if the subgraph request fails. Maximum age of the live point: about
-10 minutes normally; up to 24 hours and 5 minutes after a failure.
+`502` if the subgraph request fails.
 
 ```json
 [
@@ -202,8 +185,7 @@ Returns `400` for malformed parameters, `404` for an unknown gateway, and
 
 Known Morpho market id and valid `period`. `apr` is a decimal ratio, and
 `timestamp` is milliseconds. Returns `400` for a malformed market id or invalid
-period, `404` for an unsupported market, and `502` if Morpho fails. Maximum age:
-1 hour.
+period, `404` for an unsupported market, and `502` if Morpho fails.
 
 ```json
 [
@@ -217,7 +199,7 @@ period, `404` for an unsupported market, and `502` if Morpho fails. Maximum age:
 Known Morpho market id. `collateralAssets` is a number in raw collateral-token
 units.
 Returns `400` for a malformed market id, `404` for an unsupported market, and
-`502` if Morpho fails. Maximum age: 5 minutes.
+`502` if Morpho fails.
 
 ```json
 { "collateralAssets": 219819281899 }
@@ -340,7 +322,7 @@ valid request for an accepted version returns `200` and keeps the original
 record. Returns `400` for malformed
 input, `401` for an invalid signature, `409` for a non-current Terms version,
 `413` for a body over 2 KB, and `422` if `issuedAt` is outside the allowed
-time window. Terms version validation is always current.
+time window.
 
 ### `GET /liquidity/pools`
 
@@ -357,8 +339,7 @@ are in token units; APRs are percentages. `dexMetadata`, reward `aprMax`, and
 `range` are optional; range rows share their pool's address and have
 `lowerPrice` and `upperPrice`. BrownFi `fee` and `overrideFee` are in
 hundredths of a basis point; a zero override means use `fee`. Returns `400` for
-invalid query parameters and `500` if all venues fail. Maximum age: about
-6 minutes normally; up to 24 hours and 1 minute after a failure.
+invalid query parameters and `500` if all venues fail.
 
 ```json
 [
@@ -423,8 +404,7 @@ fails. Maximum age: 10 seconds.
 
 Returns an object keyed by staking vault address. `apy` is a percentage number;
 a real 0% APY is `0`. A vault with no available value is omitted; returns `500`
-if none are available. Maximum age: about 2 minutes normally; up to 24 hours
-and 1 minute after a failure.
+if none are available.
 
 ```json
 {
@@ -437,9 +417,7 @@ and 1 minute after a failure.
 
 Known staking vault and valid `period`. `apy` is a percentage number and
 `timestamp` is milliseconds. Returns `400` for malformed parameters, `404`
-for an unknown vault, and `502` if the subgraph request fails. Maximum age of
-the live point: about 6 minutes normally; up to 24 hours and 5 minutes after a
-failure.
+for an unknown vault, and `502` if the subgraph request fails.
 
 ```json
 [
@@ -453,18 +431,23 @@ failure.
 Known staking vault. `total` and item `amount` values are in the pegged token's
 smallest unit. `share` is a fraction of `total` and `type` is `strategy` or
 `reserve`. Returns `400` for malformed parameters, `404` for an unknown vault,
-and `500` for a stale or non-positive oracle price. Maximum age: about 6 minutes
-normally; up to 24 hours and 1 minute after a failure.
+and `500` for a stale or non-positive oracle price.
 
 ```json
 {
   "items": [
     {
-      "amount": "3100000000000000000000000",
+      "amount": "6900000000000000000000000",
       "name": "Morpho AlphaPing USDC Core",
-      "share": 0.31,
+      "share": 0.69,
       "token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
       "type": "strategy"
+    },
+    {
+      "amount": "3100000000000000000000000",
+      "share": 0.31,
+      "token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+      "type": "reserve"
     }
   ],
   "total": "10000000000000000000000000"
@@ -476,8 +459,7 @@ normally; up to 24 hours and 1 minute after a failure.
 Known staking vault and valid `period`. `shareValue` is the human-readable
 exchange rate for one share in underlying pegged-token units; `timestamp` is
 milliseconds. Returns `400` for malformed parameters, `404` for an unknown
-vault, and `502` if the subgraph request fails. Maximum age of the live point:
-5 minutes; without a live point the latest daily snapshot can be older.
+vault, and `502` if the subgraph request fails.
 
 ```json
 [
@@ -491,8 +473,6 @@ vault, and `502` if the subgraph request fails. Maximum age of the live point:
 Known staking vault and valid `period`. `totalDeposits` is in the pegged token's
 smallest unit and `timestamp` is milliseconds. Returns `400` for malformed
 parameters, `404` for an unknown vault, and `502` if the subgraph request fails.
-Maximum age of the live point: 5 minutes; without a live point the latest daily
-snapshot can be older.
 
 ```json
 [
@@ -536,8 +516,7 @@ with an empty array for no rewards. Returns `404` for a malformed address and
 
 Known gateway address. `assets` is in the pegged token's smallest unit.
 `openTickets` is a count. Returns `400` for malformed parameters, `404` for
-an unknown gateway, and `502` if the subgraph request fails. Maximum age:
-5 minutes.
+an unknown gateway, and `502` if the subgraph request fails.
 
 ```json
 {
