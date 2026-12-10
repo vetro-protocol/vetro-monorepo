@@ -26,7 +26,11 @@ type Ctx = StepContext<GatewayDepositInput>; // a typed `before` gives its data 
 export const gatewayDepositFlow = defineFlow({
   initial: "approve",
   steps: {
-    approve: { ...approveTokenIn, next: "deposit" },
+    approve: {
+      ...approveTokenIn,
+      before: checkAndReadAllowance, // (ctx: Ctx) => checkDeposit, then the allowance
+      next: "deposit",
+    },
     deposit: {
       before: quoteDeposit, // (ctx: Ctx) => checkDeposit, then { minPeggedTokenOut, preview }
       kind: "tx",
@@ -90,7 +94,7 @@ const { mutate: runFlow } = useStartFlow("gateway.deposit");
 runFlow({
   input, // the input of the definition
   meta: { /* DepositMeta */ type: "gateway.deposit" },
-  onEvents: (emitter) => emitter.on("flow-succeeded", onReset),
+  onEvents: (emitter) => emitter.on("deposit-transaction-succeeded", onReset),
   publicClient,
   replaces: isSwapEntry, // abandons a paused swap flow of the account
   walletClient,
