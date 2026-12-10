@@ -195,4 +195,44 @@ describe("liquidity/getCurvePools", function () {
       usdPrice: 0.9998,
     });
   });
+
+  it("returns null APR and volume for a pool missing from Curve volumes", async function () {
+    const address = "0x3333333333333333333333333333333333333333";
+    const vusd = knownTokens.find(
+      (token) => token.chainId === 1 && token.symbol === "VUSD",
+    )!;
+    vi.mocked(getLiquidityUsdPrices).mockResolvedValue({});
+    vi.mocked(fetchJson)
+      .mockResolvedValueOnce({
+        data: {
+          poolData: [
+            {
+              address,
+              coins: [
+                {
+                  address: vusd.address,
+                  decimals: "18",
+                  poolBalance: "1000000000000000000",
+                  usdPrice: 1,
+                },
+              ],
+              gaugeCrvApy: null,
+              id: "missing-volume",
+              usdTotal: 10,
+            },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({ data: { pools: [] } });
+
+    const result = await getCurvePools({
+      client: {} as Client,
+      portalApiUrl: "https://portal.example",
+    });
+
+    expect(result.pools[0]).toMatchObject({
+      apr: null,
+      volumeUsd24h: null,
+    });
+  });
 });

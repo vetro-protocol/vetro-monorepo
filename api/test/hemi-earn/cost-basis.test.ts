@@ -46,7 +46,7 @@ const deposit = ({
   requestedAt?: string;
   shares: string;
   sharesMinted?: string;
-  staked: string;
+  staked: string | null;
   timestamp: string;
 }) => ({
   amountIn: null,
@@ -201,6 +201,26 @@ const queriedWith = (name: string) =>
     .mock.calls.some(([{ query }]) => query.includes(name));
 
 describe("hemi-earn/cost-basis/getCostBasis", function () {
+  it("returns null for a deposit with no staked amount", async function () {
+    configure({
+      requests: [
+        deposit({
+          asset: assetA,
+          shares: "100",
+          staked: null,
+          timestamp: "1000",
+        }),
+      ],
+      shareByAsset: { [assetA]: shareA },
+    });
+
+    await expect(
+      getCostBasis({ address: account, indexer, rpcUrl }),
+    ).resolves.toEqual({
+      [checksumAddress(shareA as Address)]: null,
+    });
+  });
+
   it("returns the cost basis of a processed deposit, keyed by the checksummed share", async function () {
     configure({
       requests: [

@@ -215,6 +215,7 @@ The vetBTC gateway returns the same shape with that day's BTC price, e.g. `"pegB
 Returns the historical borrow APR for a given market and period.
 Valid periods are: "1w", "1m", "3m" and "1y".
 `:marketId` must be a known market id. Returns `400` if malformed and `404` if the market is unsupported.
+Returns `502` if the Morpho API fails.
 
 #### Sample Response for "1m"
 
@@ -240,6 +241,7 @@ Valid periods are: "1w", "1m", "3m" and "1y".
 
 Gets the amount of collateral assets in a given Morpho market.
 `:marketId` must be a known market id. Returns `400` if malformed and `404` if the market is unsupported.
+Returns `502` if the Morpho API fails.
 
 #### Sample Response
 
@@ -264,7 +266,7 @@ The API replays the processed deposits of the address, its processed and pending
 
 Cancelled and recovered requests are skipped.
 
-The keys are the checksummed share token addresses on Hemi. The values are decimal strings in the pegged token's base units. A value can have a fractional part after a proportional reduction. The response has only the share tokens with a balance above zero, so `costBasis` is `{}` when the address has no position.
+The keys are the checksummed share token addresses on Hemi. The values are decimal strings in the pegged token's base units, or `null` when a deposit or transfer in has no usable price. A value can have a fractional part after a proportional reduction. The response has only the share tokens with a balance above zero, so `costBasis` is `{}` when the address has no position. The response is cached for 30 seconds, except that a response containing a `null` value is not cached.
 
 #### Sample Response
 
@@ -440,14 +442,16 @@ The API does not rate limit requests: configure a Cloudflare rate limiting rule 
 
 Returns the DEX pools that hold a VETRO token (a pegged token or its share token), on Curve, Uniswap and Sushi (Ethereum) and BrownFi (Hemi).
 
+When a source fails, the response is cached for 10 seconds instead of 60.
+
 - A pool and its range rows are cached as one unit. If a pool read fails, its last good value is used for up to 24 hours; a pool is removed when discovery no longer finds it. A venue whose read fails without a cached value is omitted, and the endpoint returns `500` only when every venue read fails.
 - A venue whose discovered pools all fail to read and have no usable cached values is also omitted; an empty discovery is a successful refresh.
-- If an incentive source (Merkl, campaign gauges or strategies) has no cached value and its read fails, the failure is reported and the response omits that source's rewards. The response is not edge-cached.
+- If an incentive source (Merkl, campaign gauges or strategies) has no cached value and its read fails, the failure is reported and the response omits that source's rewards.
 - `apr` is the pool APR from trading fees, as a percentage number (e.g. `1.8` means 1.8%). It is `null` when `tvlUsd` is `null`, or when `volumeUsd24h` is `null`.
 - `coins` lists each coin of the pool, with its `amount` in the pool in token units (not in raw units) and its `usdPrice` (`null` when the coin has no USD price). On a range row, `amount` is the part of the pool's liquidity inside the range.
 - `tvlUsd` is `null` when a coin of the pool has no USD price, or when the Curve API gives no finite total.
 - Each coin takes its USD price from the venue first (the Curve API, or the subgraph of Uniswap, Sushi or BrownFi; on Uniswap and Sushi, also the pool ratio). A coin with no venue price takes the USD price of its peg if it is a pegged token. A whitelisted token takes its Treasury oracle price, and the portal price (see `PORTAL_API_URL`) when the oracle read fails. Other coins take the portal price.
-- `volumeUsd24h` is the trading volume in USD. On Uniswap, Sushi and BrownFi, it covers the last 24 full hours. On a Sushi range row, it is the part of the volume that occurred inside the range. It is `null` when the pool has no USD price for its coins. On Uniswap and Sushi, it is also `null` when a successful subgraph query has no data for the pool (for example, the pool has not been indexed yet). A failed subgraph query keeps the previous pool unit for up to 24 hours.
+- `volumeUsd24h` is the trading volume in USD. On Uniswap, Sushi and BrownFi, it covers the last 24 full hours. On a Sushi range row, it is the part of the volume that occurred inside the range. It is `null` when the pool has no USD price for its coins. On Curve, Uniswap and Sushi, it is also `null` when a successful venue query has no data for the pool (for example, the pool has not been indexed or is absent from the venue's volume response). A failed venue query keeps the previous pool unit for up to 24 hours.
 - `dexMetadata` is only on the Curve and BrownFi pools. On Curve, it has the `poolId`, the `gaugeAddress` (when the pool has a gauge) and the `lpTokenAddress`. Reward campaigns can target the pool, its gauge or its LP token. On BrownFi, it has `fee` and `overrideFee` as the subgraph gives them, in hundredths of a basis point (`3000` is 0.3%). An `overrideFee` of `0` means that the pool uses `fee`.
 - `rewards` includes rewards from Curve gauges, StakeDAO strategies and Merkl campaigns. Merkl rewards are omitted after their campaign ends. The full list of gauged StakeDAO strategies is cached; APRs are checked only for strategies whose gauges match the cached Curve pools. If the Curve pool cache is missing, the list is still cached without that check. A strategy with an invalid APR adds no StakeDAO reward to its pool.
 
@@ -597,6 +601,8 @@ Returns the user's cost basis (in the vault asset's native smallest unit; decima
 ```
 
 ### `GET /variable-stake/apy`
+
+When a vault's read fails, the response is cached for 10 seconds instead of 60.
 
 Returns the APY for each supported staking vault, indexed by staking vault address. This is a forward-looking figure computed from each vault's `rewardRate` (read from its `YieldDistributor` contract), annualized over the vault's `totalAssets()` and expressed as a continuous-compounding APY. A vault whose drip has ended (or whose rate or total assets are zero) returns a genuine `{ "apy": 0 }`. Each vault has its own warmed cache entry. When a vault's reads fail, the endpoint keeps serving its last good value for up to 24 hours. A vault with no cached or live value is **omitted** from the response rather than returned as `0`, so clients can render "-" for it — distinct from a real 0% APY. If no vault has a cached or live value, the endpoint returns `500`.
 
@@ -750,7 +756,7 @@ Returns all user's variable stake exit tickets to i.e. allow claiming the withdr
 The `owner` and `stakingVaultAddress` fields are returned in the checksummed format.
 
 `:address` must be a well-formed Ethereum address. Returns `404` if malformed.
-Returns `500` if the subgraph fails.
+Returns `502` if the subgraph fails.
 
 `claimableAt` is a string containing the timestamp in seconds.
 `cancelTxHash` and `claimTxHash` are always present and are `null` when unset. At
