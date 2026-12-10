@@ -20,18 +20,26 @@ export type GatewayRedeemInput = RedeemParams & {
 
 type Ctx = StepContext<GatewayRedeemInput>;
 
-const quoteRedeem = async function ({
-  account,
-  chainId,
-  input,
-  publicClients,
-  resendCount,
-}: Ctx) {
-  const publicClient = publicClients[chainId];
+const assertCanRedeem = async function (
+  { account, chainId, input, publicClients }: Ctx,
+  minAmountOut: bigint,
+) {
+  const reason = await checkRedeem(publicClients[chainId], {
+    ...input,
+    account,
+    minAmountOut,
+  });
+  if (reason) {
+    throw new Error(reason);
+  }
+};
+
+const quoteRedeem = async function (ctx: Ctx) {
+  const { chainId, input, publicClients, resendCount } = ctx;
   const preview =
     resendCount === 0
       ? undefined
-      : await previewRedeem(publicClient, {
+      : await previewRedeem(publicClients[chainId], {
           address: input.address,
           peggedTokenIn: input.peggedTokenIn,
           tokenOut: input.tokenOut,
@@ -40,14 +48,7 @@ const quoteRedeem = async function ({
     preview === undefined
       ? input.minAmountOut
       : applySlippage({ preview, slippage: input.slippage });
-  const reason = await checkRedeem(publicClient, {
-    ...input,
-    account,
-    minAmountOut,
-  });
-  if (reason) {
-    throw new Error(reason);
-  }
+  await assertCanRedeem(ctx, minAmountOut);
   return { minAmountOut, preview };
 };
 
@@ -68,6 +69,7 @@ const approvePeggedToken = approveStep((input: GatewayRedeemInput) => ({
 }));
 
 const readModeAndAllowance = async function (ctx: Ctx) {
+  await assertCanRedeem(ctx, ctx.input.minAmountOut);
   const [{ allowance }, mode] = await Promise.all([
     approvePeggedToken.before(ctx),
     readMode(ctx),

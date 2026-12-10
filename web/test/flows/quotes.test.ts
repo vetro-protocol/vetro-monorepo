@@ -13,6 +13,8 @@ vi.mock("@vetro-protocol/gateway/actions", async (importOriginal) => ({
   checkDeposit: vi.fn(),
   checkRedeem: vi.fn(),
   checkRequestRedeem: vi.fn(),
+  getWithdrawalDelayEnabled: vi.fn(),
+  isInstantRedeemWhitelisted: vi.fn(),
   previewDeposit: vi.fn(),
   previewRedeem: vi.fn(),
 }));
@@ -184,6 +186,31 @@ describe("the on-chain checks", function () {
       {},
       { ...redeemInput, account, minAmountOut: 1_485n },
     );
+  });
+
+  it("fails the redeem approval with the reason of checkRedeem, before it reads the allowance", async function () {
+    vi.mocked(gateway.checkRedeem).mockResolvedValue(
+      "Withdrawals are not active for this token",
+    );
+    const before = getBefore(gatewayRedeemFlow.steps.approve);
+    await expect(
+      before(createContext({ input: redeemInput, resendCount: 0 })),
+    ).rejects.toThrow("Withdrawals are not active for this token");
+    expect(gateway.checkRedeem).toHaveBeenCalledExactlyOnceWith(
+      {},
+      { ...redeemInput, account },
+    );
+    expect(erc20.allowance).not.toHaveBeenCalled();
+  });
+
+  it("reads the allowance for the redeem approval when checkRedeem passes", async function () {
+    vi.mocked(erc20.allowance).mockResolvedValue(5n);
+    vi.mocked(gateway.getWithdrawalDelayEnabled).mockResolvedValue(false);
+    vi.mocked(gateway.isInstantRedeemWhitelisted).mockResolvedValue(false);
+    const before = getBefore(gatewayRedeemFlow.steps.approve);
+    await expect(
+      before(createContext({ input: redeemInput, resendCount: 0 })),
+    ).resolves.toEqual({ allowance: 5n, mode: "instant" });
   });
 
   it("fails the redeem with the reason of checkRedeem", async function () {
