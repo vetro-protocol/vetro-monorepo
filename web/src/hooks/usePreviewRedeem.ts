@@ -52,6 +52,7 @@ export const previewRedeemTokenOptions = ({
       peggedTokenIn,
       tokenOut,
     }),
+    refetchInterval: 24_000,
   });
 
 export const usePreviewRedeem = function ({

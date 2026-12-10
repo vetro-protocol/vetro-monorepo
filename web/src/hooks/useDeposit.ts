@@ -81,16 +81,15 @@ export const useDeposit = function ({
 
       await ensureConnectedTo(mainnet.id);
 
-      const preview = await queryClient.fetchQuery({
-        ...previewDepositTokenOptions({
+      const preview = await queryClient.ensureQueryData(
+        previewDepositTokenOptions({
           amountIn,
           chainId: mainnet.id,
           client: walletClient!,
           gatewayAddress,
           tokenIn,
         }),
-        staleTime: 0,
-      });
+      );
       const minPeggedTokenOut = applySlippage({ preview, slippage });
 
       const { emitter, promise } = deposit(walletClient!, {

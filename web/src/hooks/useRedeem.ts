@@ -96,16 +96,15 @@ export const useRedeem = function ({
       await ensureConnectedTo(mainnet.id);
 
       const [preview, hasDelay] = await Promise.all([
-        queryClient.fetchQuery({
-          ...previewRedeemTokenOptions({
+        queryClient.ensureQueryData(
+          previewRedeemTokenOptions({
             chainId: mainnet.id,
             client: walletClient!,
             gatewayAddress: peggedToken.gatewayAddress,
             peggedTokenIn,
             tokenOut,
           }),
-          staleTime: 0,
-        }),
+        ),
         queryClient
           .ensureQueryData(
             redeemDelayOptions({
