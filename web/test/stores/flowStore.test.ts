@@ -11,6 +11,7 @@ import type { Client } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FlowEntry, FlowForm, FlowMeta } from "../../src/flows/meta";
+import { selectActiveFlows } from "../../src/flows/rules";
 
 type FakeFlow = RunningFlow & {
   crash: (error: Error) => void;
@@ -503,16 +504,14 @@ describe("flowStore", function () {
     const { entries } = store.getFlowState();
 
     expect(
-      store.selectActiveFlows({ account, entries }).map((entry) => entry.flow),
+      selectActiveFlows({ account, entries }).map((entry) => entry.flow),
     ).toEqual([first, second]);
     expect(
-      store
-        .selectActiveFlows({ account: otherAccount, entries })
-        .map((entry) => entry.flow),
+      selectActiveFlows({ account: otherAccount, entries }).map(
+        (entry) => entry.flow,
+      ),
     ).toEqual([other]);
-    expect(store.selectActiveFlows({ account: undefined, entries })).toEqual(
-      [],
-    );
+    expect(selectActiveFlows({ account: undefined, entries })).toEqual([]);
   });
 
   it("adds and dismisses flow toasts", function () {

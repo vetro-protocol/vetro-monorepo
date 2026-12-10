@@ -89,7 +89,7 @@ const subscribe = function (listener: () => void) {
   };
 };
 
-export { isActive, selectActiveFlows } from "flows/rules";
+export { isActive } from "flows/rules";
 
 export const showFlowToast = (toast: Omit<ToastData, "id">) =>
   dispatch({ toast, type: "toast-shown" });
