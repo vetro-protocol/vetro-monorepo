@@ -1,4 +1,4 @@
-import type { FlowSnapshot, StepStatus } from "@vetro-protocol/tx-flow";
+import type { FlowSnapshot, StepStatus, Visit } from "@vetro-protocol/tx-flow";
 import type { RedeemEntry } from "flows/meta";
 import type { DepositStep } from "pages/earn/components/earnForm/stakeFormReducer";
 import { getReceivedAmount } from "utils/receipt";
@@ -113,6 +113,9 @@ type ApproveThenSendNames<Status> = {
 const isIdle = (status: StepStatus) =>
   status === "idle" || status === "preparing";
 
+const failedToPrepare = (state: Visit["state"]) =>
+  state.status === "failed" && "phase" in state && state.phase === "prepare";
+
 const getApproveStatus = function <Status>({
   names,
   startedWithApproval,
@@ -164,9 +167,7 @@ const getApproveThenSendStatus = function <Status>({
   const { state } = visit;
   const { status } = state;
   if (visit.stepId === "approve") {
-    return state.status === "failed" &&
-      "phase" in state &&
-      state.phase === "prepare"
+    return failedToPrepare(state) && !startedWithApproval
       ? names.error
       : getApproveStatus({ names, startedWithApproval, status });
   }
@@ -257,11 +258,11 @@ export const showApproveStep = function (
   if (!approve) {
     return snapshot.status === "succeeded" ? false : startedWithApproval;
   }
-  const { status } = approve.state;
-  if (status === "skipped") {
+  const { state } = approve;
+  if (state.status === "skipped") {
     return false;
   }
-  return status === "idle" || status === "preparing"
+  return isIdle(state.status) || failedToPrepare(state)
     ? startedWithApproval
     : true;
 };

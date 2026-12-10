@@ -226,7 +226,7 @@ describe("getDepositFlowStatus while the approve prepares", function () {
   it.each<[StateName, boolean, string]>([
     ["preparing", true, "approving"],
     ["preparing", false, "deposit-ready"],
-    ["failed-prepare", true, "deposit-error"],
+    ["failed-prepare", true, "approve-error"],
     ["failed-prepare", false, "deposit-error"],
     ["failed", true, "approve-error"],
   ])(
@@ -259,8 +259,10 @@ describe("showApproveStep", function () {
   it.each<[StateName, boolean]>([
     ["idle", true],
     ["preparing", false],
+    ["failed-prepare", true],
+    ["failed-prepare", false],
   ])(
-    "follows the form while the approve is %s",
+    "follows the form when the approve is %s",
     function (name, startedWithApproval) {
       expect(
         showApproveStep(create([["approve", name]]), { startedWithApproval }),
@@ -422,13 +424,19 @@ describe("getRedeemFlowStatus", function () {
     },
   );
 
-  it("maps an approve that failed to prepare to redeem-error", function () {
-    expect(
-      getRedeemFlowStatus(create([["approve", "failed-prepare"]], "paused"), {
-        startedWithApproval: true,
-      }),
-    ).toBe("redeem-error");
-  });
+  it.each<[boolean, string]>([
+    [true, "approve-error"],
+    [false, "redeem-error"],
+  ])(
+    "maps an approve that failed to prepare (startedWithApproval %s) to %s",
+    function (startedWithApproval, expected) {
+      expect(
+        getRedeemFlowStatus(create([["approve", "failed-prepare"]], "paused"), {
+          startedWithApproval,
+        }),
+      ).toBe(expected);
+    },
+  );
 
   it("maps a succeeded flow to redeemed", function () {
     expect(
