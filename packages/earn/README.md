@@ -11,7 +11,8 @@ pnpm add @vetro-protocol/earn viem
 ## Overview
 
 - Targets the two whitelisted staking vaults — `sVUSD` and `sVetBTC` — exported as `sVusdAddress`, `sVetBtcAddress`, and the combined `stakingVaultAddresses` list.
-- `deposit` runs the full ERC-4626 deposit: on-chain allowance check, approval if needed, then `deposit(assets, receiver)`. Each step emits through an `EventEmitter`.
+- `deposit` validates its params, sends `deposit(assets, receiver)` and returns the hash. The caller does the approval and the wait for the receipt. A flow runner such as `@vetro-protocol/tx-flow` can do these steps.
+- `legacyDeposit` runs the full ERC-4626 deposit: on-chain allowance check, approval if needed, then `deposit(assets, receiver)`. Each step emits through an `EventEmitter`.
 - Withdrawals follow the vault's cooldown protocol: `requestRedeem` / `requestWithdraw` opens a cooldown, `claimWithdraw` / `claimWithdrawBatch` finalises it once the cooldown elapses, and `cancelWithdraw` aborts an open request.
 - Read actions (`getCooldownDuration`, `getCooldownEnabled`, `getInstantWithdrawWhitelist`, `getPendingRequests`, `getActiveRequestIds`, `getClaimableRequests`, `getRequestDetails`, `getTotalAssetsInCooldown`, `getYieldDistributor`, `getPeriodFinish`, `getRewardRate`) cover the data needed to drive a UI around the flows above.
 
@@ -19,7 +20,10 @@ pnpm add @vetro-protocol/earn viem
 
 ```ts
 import { sVusdAddress } from "@vetro-protocol/earn";
-import { deposit, getPendingRequests } from "@vetro-protocol/earn/actions";
+import {
+  getPendingRequests,
+  legacyDeposit,
+} from "@vetro-protocol/earn/actions";
 import { createPublicClient, createWalletClient, custom, http } from "viem";
 import { hemi } from "viem/chains";
 
@@ -30,7 +34,7 @@ const walletClient = createWalletClient({
 });
 
 // Stake VUSD into sVUSD (approval handled automatically).
-const { emitter, promise } = deposit(walletClient, {
+const { emitter, promise } = legacyDeposit(walletClient, {
   assets: 1_000_000_000_000_000_000n,
   receiver: "0x...",
   token: "0x...", // underlying VUSD address
@@ -67,8 +71,9 @@ The same actions are also available via `.extend()` factories (`earnPublicAction
   - `getRewardRate(client, { address })` — WAD-scaled amount of yield dripped per second into the vault.
   - `getTotalAssetsInCooldown(client, { address })` — assets locked across all pending requests.
   - `getYieldDistributor(client, { address })` — address of the vault's yield distributor.
-- Wallet actions (writes), exported from `/actions`. Each returns `{ emitter, promise }`:
-  - `deposit(walletClient, { approveAmount?, assets, receiver, token, vaultAddress })` — `token` is the underlying token that gets approved. `approveAmount` is optional and defaults to `assets`.
+- `deposit(client, { address, assets, receiver })`, exported from `/actions`, with `address` as the staking vault. It validates its params, throws with the reason when they are not valid or when the client has no account or chain, sends one transaction with `writeContract` and returns the hash. `validateDeposit(params)` takes the same params and returns the reason string, or `undefined` when the params are valid.
+- Wallet actions (writes) with events, exported from `/actions`. Each returns `{ emitter, promise }`:
+  - `legacyDeposit(walletClient, { approveAmount?, assets, receiver, token, vaultAddress })` — `token` is the underlying token that gets approved. `approveAmount` is optional and defaults to `assets`.
   - `requestRedeem(walletClient, { owner, shares, vaultAddress })`.
   - `requestWithdraw(walletClient, { assets, owner, vaultAddress })`.
   - `claimWithdraw(walletClient, { receiver, requestId, vaultAddress })`.
@@ -78,7 +83,7 @@ The same actions are also available via `.extend()` factories (`earnPublicAction
   - `encodeCancelWithdraw({ requestId })` — `cancelWithdraw(requestId)`.
   - `encodeClaimWithdraw({ receiver, requestId })` — `claimWithdraw(requestId, receiver)`.
   - `encodeClaimWithdrawBatch({ receiver, requestIds })` — `claimWithdrawBatch(requestIds, receiver)`.
-  - `encodeDeposit({ assets, receiver })` — `deposit(assets, receiver)`. Unlike `deposit`, it does not approve the pegged token first. It throws when `assets` is not greater than 0 or `receiver` is not a valid address.
+  - `encodeDeposit({ assets, receiver })` — `deposit(assets, receiver)`. Unlike `legacyDeposit`, it does not approve the pegged token first. It throws when `assets` is not greater than 0 or `receiver` is not a valid address.
   - `encodeRedeem({ owner, receiver, shares })` — `redeem(shares, receiver, owner)`. The vault accepts it only when the cooldown is disabled or `owner` is on the instant-withdraw whitelist. It throws when `shares` is not greater than 0 or an address is not valid.
   - `encodeRequestRedeem({ owner, shares })` — `requestRedeem(shares, owner)`.
   - `encodeRequestWithdraw({ assets, owner })` — `requestWithdraw(assets, owner)`.
@@ -86,4 +91,4 @@ The same actions are also available via `.extend()` factories (`earnPublicAction
 - `earnPublicActions()` / `earnWalletActions()` — viem extension factories that wire the same actions onto a client via `.extend()`.
 - `stakingVaultAbi` — the minimal ABI subset used by the package.
 - Constants: `sVusdAddress`, `sVetBtcAddress`, `stakingVaultAddresses`.
-- Types: `CancelWithdrawEvents`, `ClaimWithdrawBatchEvents`, `ClaimWithdrawEvents`, `CooldownRequest`, `DepositEvents`, `RequestRedeemEvents`, `RequestWithdrawEvents`.
+- Types: `DepositParams` and `LegacyDepositParams` (from `/actions`), `CancelWithdrawEvents`, `ClaimWithdrawBatchEvents`, `ClaimWithdrawEvents`, `CooldownRequest`, `DepositEvents`, `RequestRedeemEvents`, `RequestWithdrawEvents`.

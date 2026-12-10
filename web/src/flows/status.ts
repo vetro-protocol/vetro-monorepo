@@ -1,0 +1,320 @@
+import type { FlowSnapshot, StepStatus, Visit } from "@vetro-protocol/tx-flow";
+import type { RedeemEntry } from "flows/meta";
+import type { DepositStep } from "pages/earn/components/earnForm/stakeFormReducer";
+import { getReceivedAmount } from "utils/receipt";
+import type { Address } from "viem";
+
+const failures: StepStatus[] = [
+  "cancelled",
+  "failed",
+  "lost",
+  "rejected",
+  "replaced",
+  "reverted",
+];
+
+const sent: StepStatus[] = [
+  "cancelled",
+  "lost",
+  "pending",
+  "replaced",
+  "reverted",
+  "succeeded",
+];
+
+const progress: StepStatus[] = ["lost", "pending", "succeeded"];
+
+const isFailure = (status: StepStatus) => failures.includes(status);
+
+export const findVisit = (snapshot: FlowSnapshot, stepId: string) =>
+  snapshot.path.findLast((visit) => visit.stepId === stepId);
+
+const getCurrentVisit = (snapshot: FlowSnapshot) =>
+  snapshot.status === "succeeded"
+    ? snapshot.path.at(-1)
+    : snapshot.path.find((visit) => visit.key === snapshot.current);
+
+export const getReceivedOutput = function ({
+  receiver,
+  snapshot,
+  stepId,
+  token,
+}: {
+  receiver: Address;
+  snapshot: FlowSnapshot;
+  stepId: string;
+  token: Address;
+}) {
+  const state = findVisit(snapshot, stepId)?.state;
+  return state?.status === "succeeded"
+    ? getReceivedAmount({
+        account: receiver,
+        logs: state.receipt.logs,
+        token,
+      })
+    : undefined;
+};
+
+export const getRedeemOutput = (
+  snapshot: ReturnType<RedeemEntry["flow"]["getSnapshot"]>,
+) =>
+  getReceivedOutput({
+    receiver: snapshot.input.receiver,
+    snapshot,
+    stepId: "redeem",
+    token: snapshot.input.tokenOut,
+  }) ?? snapshot.results.redeem?.preview;
+
+export const hasOnChainProgress = (snapshot: FlowSnapshot) =>
+  snapshot.path.some((visit) => progress.includes(visit.state.status));
+
+const slowAfterMs = 60_000;
+
+// The time (ms) at which the pending transaction of a running flow becomes
+// slow, so the UI can suggest a speed up in the wallet.
+export const getSlowAt = function (snapshot: FlowSnapshot) {
+  const state = getCurrentVisit(snapshot)?.state;
+  return snapshot.status === "running" && state?.status === "pending"
+    ? state.since + slowAfterMs
+    : undefined;
+};
+
+export const isSlow = function ({
+  now,
+  snapshot,
+}: {
+  now: number;
+  snapshot: FlowSnapshot;
+}) {
+  const slowAt = getSlowAt(snapshot);
+  return slowAt !== undefined && now >= slowAt;
+};
+
+export const getFailureKind = function (snapshot: FlowSnapshot) {
+  if (snapshot.status !== "paused") {
+    return undefined;
+  }
+  const status = getCurrentVisit(snapshot)?.state.status;
+  return status === "cancelled" || status === "lost" || status === "replaced"
+    ? status
+    : undefined;
+};
+
+type ApproveThenSendNames<Status> = {
+  approved: Status;
+  approveError: Status;
+  approving: Status;
+  done: Status;
+  error: Status;
+  ready: Status;
+  sending: Status;
+};
+
+const isIdle = (status: StepStatus) =>
+  status === "idle" || status === "preparing";
+
+const failedToPrepare = (state: Visit["state"]) =>
+  state.status === "failed" && "phase" in state && state.phase === "prepare";
+
+const getApproveStatus = function <Status>({
+  names,
+  startedWithApproval,
+  status,
+}: {
+  names: ApproveThenSendNames<Status>;
+  startedWithApproval: boolean;
+  status: StepStatus;
+}) {
+  if (isFailure(status)) {
+    return names.approveError;
+  }
+  return isIdle(status) && !startedWithApproval ? names.ready : names.approving;
+};
+
+const getSendStatus = function <Status>({
+  approved,
+  names,
+  status,
+}: {
+  approved: boolean;
+  names: ApproveThenSendNames<Status>;
+  status: StepStatus;
+}) {
+  if (isFailure(status)) {
+    return names.error;
+  }
+  if (isIdle(status)) {
+    return approved ? names.approved : names.ready;
+  }
+  return status === "signing" ? names.ready : names.sending;
+};
+
+const getApproveThenSendStatus = function <Status>({
+  names,
+  sendStepId,
+  snapshot,
+  startedWithApproval,
+}: {
+  names: ApproveThenSendNames<Status>;
+  sendStepId: string;
+  snapshot: FlowSnapshot;
+  startedWithApproval: boolean;
+}) {
+  const visit = getCurrentVisit(snapshot);
+  if (snapshot.status === "succeeded" || !visit) {
+    return names.done;
+  }
+  const { state } = visit;
+  const { status } = state;
+  if (visit.stepId === "approve") {
+    return failedToPrepare(state) && !startedWithApproval
+      ? names.error
+      : getApproveStatus({ names, startedWithApproval, status });
+  }
+  if (visit.stepId === sendStepId) {
+    return getSendStatus({
+      approved: findVisit(snapshot, "approve")?.state.status === "succeeded",
+      names,
+      status,
+    });
+  }
+  return names.done;
+};
+
+export const getDepositFlowStatus = (
+  snapshot: FlowSnapshot,
+  { startedWithApproval }: { startedWithApproval: boolean },
+) =>
+  getApproveThenSendStatus({
+    names: {
+      approved: "approved",
+      approveError: "approve-error",
+      approving: "approving",
+      done: "deposited",
+      error: "deposit-error",
+      ready: "deposit-ready",
+      sending: "depositing",
+    } as const,
+    sendStepId: "deposit",
+    snapshot,
+    startedWithApproval,
+  });
+
+export const getRedeemFlowStatus = (
+  snapshot: FlowSnapshot,
+  { startedWithApproval }: { startedWithApproval: boolean },
+) =>
+  getApproveThenSendStatus({
+    names: {
+      approved: "approved",
+      approveError: "approve-error",
+      approving: "approving",
+      done: "redeemed",
+      error: "redeem-error",
+      ready: "redeem-ready",
+      sending: "redeeming",
+    } as const,
+    sendStepId: "redeem",
+    snapshot,
+    startedWithApproval,
+  });
+
+export const getRequestRedeemFlowStatus = (
+  snapshot: FlowSnapshot,
+  { startedWithApproval }: { startedWithApproval: boolean },
+) =>
+  getApproveThenSendStatus({
+    names: {
+      approved: "approved",
+      approveError: "approve-error",
+      approving: "approving",
+      done: "request-redeemed",
+      error: "request-redeem-error",
+      ready: "request-redeem-ready",
+      sending: "request-redeeming",
+    } as const,
+    sendStepId: "request",
+    snapshot,
+    startedWithApproval,
+  });
+
+export const getClaimFlowStatus = function (snapshot: FlowSnapshot) {
+  const visit = getCurrentVisit(snapshot);
+  if (snapshot.status === "succeeded" || !visit) {
+    return "redeemed";
+  }
+  const { status } = visit.state;
+  if (isFailure(status)) {
+    return "redeem-error";
+  }
+  return snapshot.status === "running" ? "redeeming" : "redeem-ready";
+};
+
+export const showApproveStep = function (
+  snapshot: FlowSnapshot,
+  { startedWithApproval }: { startedWithApproval: boolean },
+) {
+  const approve = findVisit(snapshot, "approve");
+  if (!approve) {
+    return snapshot.status === "succeeded" ? false : startedWithApproval;
+  }
+  const { state } = approve;
+  if (state.status === "skipped") {
+    return false;
+  }
+  return isIdle(state.status) || failedToPrepare(state)
+    ? startedWithApproval
+    : true;
+};
+
+const getStakeApproveStep = (status: StepStatus) =>
+  isFailure(status) ? "approve-failed" : isIdle(status) ? "idle" : "approving";
+
+const getVaultDepositStep = function ({
+  approved,
+  status,
+}: {
+  approved: boolean;
+  status: StepStatus;
+}) {
+  if (isFailure(status)) {
+    return "deposit-failed";
+  }
+  if (status === "pending") {
+    return "depositing";
+  }
+  return approved ? "approved" : "idle";
+};
+
+export const getStakeStep = function (snapshot: FlowSnapshot): DepositStep {
+  const visit = getCurrentVisit(snapshot);
+  if (!visit || !["stake", "stake-approve"].includes(visit.stepId)) {
+    return "idle";
+  }
+  if (snapshot.status === "succeeded") {
+    return "completed";
+  }
+  return visit.stepId === "stake-approve"
+    ? getStakeApproveStep(visit.state.status)
+    : getVaultDepositStep({
+        approved:
+          findVisit(snapshot, "stake-approve")?.state.status === "succeeded",
+        status: visit.state.status,
+      });
+};
+
+export const getStakeDisplay = function (
+  snapshot: FlowSnapshot,
+  { needsApproval }: { needsApproval: boolean },
+) {
+  const status = findVisit(snapshot, "stake-approve")?.state.status;
+  return {
+    approvalCompleted: status === "succeeded",
+    needsApproval:
+      status === "skipped"
+        ? false
+        : status !== undefined && (sent.includes(status) || isFailure(status))
+          ? true
+          : needsApproval,
+  };
+};

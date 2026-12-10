@@ -7,6 +7,8 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { isGeoRestricted } from "utils/geoRestriction";
 
+import { useSwapInProgress } from "./useSwapInProgress";
+
 const Container = ({ children }: { children: ReactNode }) => (
   <div className="mt-2 flex w-full flex-col border-t border-gray-200 px-2 py-3">
     {children}
@@ -35,6 +37,7 @@ export function SubmitButton({
   isPreviewError,
 }: Props) {
   const { t } = useTranslation();
+  const isSwapInProgress = useSwapInProgress();
 
   const buttonProps = {
     disabled: true,
@@ -54,6 +57,14 @@ export function SubmitButton({
   }
 
   function renderButton() {
+    if (isSwapInProgress) {
+      return (
+        <Button {...buttonProps}>
+          {t("pages.swap.form.swap-in-progress")}
+        </Button>
+      );
+    }
+
     if (isActive === false) {
       return (
         <Button {...buttonProps}>{t("pages.swap.form.swaps-paused")}</Button>

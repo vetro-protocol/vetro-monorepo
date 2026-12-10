@@ -10,7 +10,12 @@ import { sepolia } from "viem/chains";
 import { allowance, approve } from "viem-erc20/actions";
 import { describe, expect, it, vi } from "vitest";
 
-import { deposit } from "../../src/actions/wallet/deposit.ts";
+import { stakingVaultAbi } from "../../src/abi/stakingVaultAbi.ts";
+import {
+  deposit,
+  legacyDeposit,
+  validateDeposit,
+} from "../../src/actions/wallet/deposit.ts";
 import { stakingVaultAddresses } from "../../src/stakingVaultAddresses.ts";
 
 vi.mock("viem/actions", () => ({
@@ -37,9 +42,9 @@ const validParameters = {
   vaultAddress: stakingVaultAddresses[0],
 };
 
-describe("deposit", function () {
+describe("legacyDeposit", function () {
   it("should emit 'deposit-failed-validation' if client is not defined", async function () {
-    const { emitter, promise } = deposit(
+    const { emitter, promise } = legacyDeposit(
       // @ts-expect-error - Testing invalid input
       undefined,
       validParameters,
@@ -64,7 +69,10 @@ describe("deposit", function () {
       chain: sepolia,
     } as unknown as WalletClient;
 
-    const { emitter, promise } = deposit(clientWithoutAccount, validParameters);
+    const { emitter, promise } = legacyDeposit(
+      clientWithoutAccount,
+      validParameters,
+    );
 
     const onDepositFailedValidation = vi.fn();
     const onSettled = vi.fn();
@@ -85,7 +93,10 @@ describe("deposit", function () {
       account: mockWalletClient.account,
     } as WalletClient;
 
-    const { emitter, promise } = deposit(clientWithoutChain, validParameters);
+    const { emitter, promise } = legacyDeposit(
+      clientWithoutChain,
+      validParameters,
+    );
 
     const onDepositFailedValidation = vi.fn();
     const onSettled = vi.fn();
@@ -107,7 +118,7 @@ describe("deposit", function () {
       vaultAddress: zeroAddress,
     };
 
-    const { emitter, promise } = deposit(mockWalletClient, parameters);
+    const { emitter, promise } = legacyDeposit(mockWalletClient, parameters);
 
     const onDepositFailedValidation = vi.fn();
     const onSettled = vi.fn();
@@ -129,7 +140,7 @@ describe("deposit", function () {
       token: "invalid_token",
     };
 
-    const { emitter, promise } = deposit(
+    const { emitter, promise } = legacyDeposit(
       mockWalletClient,
       // @ts-expect-error - Testing invalid input
       parameters,
@@ -155,7 +166,7 @@ describe("deposit", function () {
       token: zeroAddress,
     };
 
-    const { emitter, promise } = deposit(mockWalletClient, parameters);
+    const { emitter, promise } = legacyDeposit(mockWalletClient, parameters);
 
     const onDepositFailedValidation = vi.fn();
     const onSettled = vi.fn();
@@ -177,7 +188,7 @@ describe("deposit", function () {
       receiver: "invalid_receiver",
     };
 
-    const { emitter, promise } = deposit(
+    const { emitter, promise } = legacyDeposit(
       mockWalletClient,
       // @ts-expect-error - Testing invalid input
       parameters,
@@ -203,7 +214,7 @@ describe("deposit", function () {
       receiver: zeroAddress,
     };
 
-    const { emitter, promise } = deposit(mockWalletClient, parameters);
+    const { emitter, promise } = legacyDeposit(mockWalletClient, parameters);
 
     const onDepositFailedValidation = vi.fn();
     const onSettled = vi.fn();
@@ -222,7 +233,7 @@ describe("deposit", function () {
   it("should emit 'deposit-failed-validation' if assets is not a bigint", async function () {
     const parameters = { ...validParameters, assets: 1000 };
 
-    const { emitter, promise } = deposit(
+    const { emitter, promise } = legacyDeposit(
       mockWalletClient,
       // @ts-expect-error - Testing invalid input
       parameters,
@@ -245,7 +256,7 @@ describe("deposit", function () {
   it("should emit 'deposit-failed-validation' if assets is zero", async function () {
     const parameters = { ...validParameters, assets: BigInt(0) };
 
-    const { emitter, promise } = deposit(mockWalletClient, parameters);
+    const { emitter, promise } = legacyDeposit(mockWalletClient, parameters);
 
     const onDepositFailedValidation = vi.fn();
     const onSettled = vi.fn();
@@ -264,7 +275,7 @@ describe("deposit", function () {
   it("should emit 'deposit-failed-validation' if assets is negative", async function () {
     const parameters = { ...validParameters, assets: BigInt(-1) };
 
-    const { emitter, promise } = deposit(mockWalletClient, parameters);
+    const { emitter, promise } = legacyDeposit(mockWalletClient, parameters);
 
     const onDepositFailedValidation = vi.fn();
     const onSettled = vi.fn();
@@ -289,7 +300,10 @@ describe("deposit", function () {
     vi.mocked(writeContract).mockResolvedValue(zeroHash);
     vi.mocked(waitForTransactionReceipt).mockResolvedValue(receipt);
 
-    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const { emitter, promise } = legacyDeposit(
+      mockWalletClient,
+      validParameters,
+    );
 
     const onPreApprove = vi.fn();
     const onPreDeposit = vi.fn();
@@ -331,7 +345,10 @@ describe("deposit", function () {
       .mockResolvedValueOnce(approvalReceipt)
       .mockResolvedValueOnce(depositReceipt);
 
-    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const { emitter, promise } = legacyDeposit(
+      mockWalletClient,
+      validParameters,
+    );
 
     const onPreApprove = vi.fn();
     const onUserSignedApproval = vi.fn();
@@ -370,7 +387,10 @@ describe("deposit", function () {
     vi.mocked(allowance).mockResolvedValue(validParameters.assets - BigInt(1));
     vi.mocked(approve).mockRejectedValue(new Error("Approval signing error"));
 
-    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const { emitter, promise } = legacyDeposit(
+      mockWalletClient,
+      validParameters,
+    );
 
     const onPreApprove = vi.fn();
     const onUserSigningApprovalError = vi.fn();
@@ -398,7 +418,10 @@ describe("deposit", function () {
     vi.mocked(approve).mockResolvedValue(zeroHash);
     vi.mocked(waitForTransactionReceipt).mockResolvedValue(approvalReceipt);
 
-    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const { emitter, promise } = legacyDeposit(
+      mockWalletClient,
+      validParameters,
+    );
 
     const onPreApprove = vi.fn();
     const onUserSignedApproval = vi.fn();
@@ -434,7 +457,10 @@ describe("deposit", function () {
       new Error("Receipt error"),
     );
 
-    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const { emitter, promise } = legacyDeposit(
+      mockWalletClient,
+      validParameters,
+    );
 
     const onPreApprove = vi.fn();
     const onUserSignedApproval = vi.fn();
@@ -460,7 +486,10 @@ describe("deposit", function () {
       new Error("Deposit signing error"),
     );
 
-    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const { emitter, promise } = legacyDeposit(
+      mockWalletClient,
+      validParameters,
+    );
 
     const onPreDeposit = vi.fn();
     const onUserSigningDepositError = vi.fn();
@@ -486,7 +515,10 @@ describe("deposit", function () {
       new Error("Receipt error"),
     );
 
-    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const { emitter, promise } = legacyDeposit(
+      mockWalletClient,
+      validParameters,
+    );
 
     const onPreDeposit = vi.fn();
     const onUserSignedDeposit = vi.fn();
@@ -515,7 +547,10 @@ describe("deposit", function () {
     vi.mocked(writeContract).mockResolvedValue(zeroHash);
     vi.mocked(waitForTransactionReceipt).mockResolvedValue(receipt);
 
-    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const { emitter, promise } = legacyDeposit(
+      mockWalletClient,
+      validParameters,
+    );
 
     const onPreDeposit = vi.fn();
     const onUserSignedDeposit = vi.fn();
@@ -546,7 +581,7 @@ describe("deposit", function () {
       approveAmount: validParameters.assets - BigInt(1),
     };
 
-    const { emitter, promise } = deposit(mockWalletClient, parameters);
+    const { emitter, promise } = legacyDeposit(mockWalletClient, parameters);
 
     const onDepositFailedValidation = vi.fn();
     const onSettled = vi.fn();
@@ -579,7 +614,7 @@ describe("deposit", function () {
       .mockResolvedValueOnce(approvalReceipt)
       .mockResolvedValueOnce(depositReceipt);
 
-    const { emitter, promise } = deposit(mockWalletClient, {
+    const { emitter, promise } = legacyDeposit(mockWalletClient, {
       ...validParameters,
       approveAmount,
     });
@@ -603,7 +638,10 @@ describe("deposit", function () {
       new Error("Failed to get allowance"),
     );
 
-    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const { emitter, promise } = legacyDeposit(
+      mockWalletClient,
+      validParameters,
+    );
 
     const onUnexpectedError = vi.fn();
     const onSettled = vi.fn();
@@ -617,5 +655,81 @@ describe("deposit", function () {
       expect.any(Error),
     );
     expect(onSettled).toHaveBeenCalledOnce();
+  });
+});
+
+const params = {
+  address: stakingVaultAddresses[0],
+  assets: 1000n,
+  receiver: "0x2222222222222222222222222222222222222222" as Address,
+};
+
+describe("validateDeposit", function () {
+  it("returns undefined for valid params", function () {
+    expect(validateDeposit(params)).toBeUndefined();
+  });
+
+  it.each([
+    [{ address: "0xinvalid" as Address }, "Invalid StakingVault address"],
+    [{ address: zeroAddress }, "Invalid StakingVault address"],
+    [{ receiver: "0xinvalid" as Address }, "Invalid receiver address"],
+    [{ receiver: zeroAddress }, "Receiver address cannot be zero address"],
+    [{ assets: 1000 as unknown as bigint }, "Assets must be a bigint"],
+    [{ assets: 0n }, "Assets must be greater than 0"],
+    [{ assets: -1n }, "Assets must be greater than 0"],
+  ])("returns the reason for %o", function (change, reason) {
+    expect(validateDeposit({ ...params, ...change })).toBe(reason);
+  });
+});
+
+describe("deposit", function () {
+  it("rejects when the client has no account", async function () {
+    await expect(
+      deposit({ chain: sepolia } as unknown as WalletClient, params),
+    ).rejects.toThrow("Client must have an account");
+    expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it("rejects when the client has no chain", async function () {
+    await expect(
+      deposit(
+        { account: mockWalletClient.account } as unknown as WalletClient,
+        params,
+      ),
+    ).rejects.toThrow("Chain is not defined on wallet client");
+    expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it("rejects with the validation reason", async function () {
+    await expect(
+      deposit(mockWalletClient, { ...params, receiver: zeroAddress }),
+    ).rejects.toThrow("Receiver address cannot be zero address");
+    expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it("calls writeContract one time and returns the hash", async function () {
+    const hash = `0x${"ab".repeat(32)}` as const;
+    vi.mocked(writeContract).mockResolvedValue(hash);
+
+    await expect(deposit(mockWalletClient, params)).resolves.toBe(hash);
+
+    expect(writeContract).toHaveBeenCalledExactlyOnceWith(mockWalletClient, {
+      abi: stakingVaultAbi,
+      account: mockWalletClient.account,
+      address: params.address,
+      args: [1000n, params.receiver],
+      chain: sepolia,
+      functionName: "deposit",
+    });
+    expect(allowance).not.toHaveBeenCalled();
+    expect(approve).not.toHaveBeenCalled();
+    expect(waitForTransactionReceipt).not.toHaveBeenCalled();
+  });
+
+  it("rejects with the error of writeContract", async function () {
+    const error = new Error("execution reverted");
+    vi.mocked(writeContract).mockRejectedValue(error);
+
+    await expect(deposit(mockWalletClient, params)).rejects.toBe(error);
   });
 });

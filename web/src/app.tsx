@@ -7,6 +7,7 @@ import { AppLayout, MainContent } from "components/base/appLayout";
 import { AppViewport } from "components/base/appViewport";
 import { ErrorBoundary } from "components/base/errorBoundary";
 import { CanonicalRoute } from "components/canonicalRoute";
+import { FlowHost } from "components/flows/flowHost";
 import { GeoRestrictionRibbon } from "components/geoRestrictionRibbon";
 import { Header } from "components/header";
 import { PageViewScope } from "components/pageViewScope";
@@ -90,6 +91,7 @@ function LanguageRoutes() {
       >
         {isGeoRestricted() && <GeoRestrictionRibbon />}
         <Header />
+        <FlowHost />
         <I18nInitializer />
         <ErrorBoundary
           fallback={

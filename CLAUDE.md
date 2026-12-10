@@ -33,6 +33,7 @@ The `web/` app exposes the Swap, Earn, Borrow, Bridge, Liquidity, and Analytics 
   - For other controls (form submit buttons, icon buttons), check `isGeoRestricted()` in the component that renders the control.
 - **Values the chain knows**: Don't hardcode gas limits, terms hashes, prices, ratios or decimals that the chain can provide. Estimate gas for the real call and read the rest on-chain. If a constant can't be avoided, comment where it comes from and verify it against that source. A value that rarely changes may be hardcoded as `placeholderData` for a `useQuery` hook that still reads it on-chain, so the UI renders fast and corrects itself if the value changes (e.g. `knownTokens`, `protocolGraph`). Exception: mock values used during development are fine behind a feature flag (`web/src/utils/featureFlags.ts`).
 - **Keyboard and touch**: Every interactive element must work with the keyboard (Enter, Space, Escape) and on touch screens, so no content may be reachable only on hover. Collapsed or hidden content must not take focus (use `inert` or unmount it). UI that closes on a timer pauses while it has focus, as well as on hover.
+- **Sequences of transactions**: Implement them as tx-flows. Read `web/TX-FLOWS.md`.
 - **Time-based status**: A status that depends on a timestamp (eligible, ready, expired, open) must update when that time passes, not only on the next fetch.
 
 ### TypeScript
@@ -55,15 +56,16 @@ The `web/` app exposes the Swap, Earn, Borrow, Bridge, Liquidity, and Analytics 
 ### Packages (`packages/`)
 
 - **Contract address param**: Name the target contract's param `address` in new actions, as viem does. Some older actions use `vaultAddress`/`gatewayAddress`/`oftAddress`; don't copy those names.
-- **Write actions**: Return `{ emitter, promise }` via `to-promise-event`, even for single transactions. Wrap third-party write actions that return a bare hash instead of re-exporting them.
-- **Error paths**: Write-action tests cover every error event the action emits (validation, user rejection, failed transaction), as the sibling actions' tests do.
+- **Write actions**: Send one transaction and return the hash. When the contract has on-chain flags, a separate `check*` action reads them and returns the reason, or `undefined`.
+  - Exception, in migration to `@vetro-protocol/tx-flow`: the write actions of all packages other than `gateway`, and other than `deposit` in `earn`, still return `{ emitter, promise }` via `to-promise-event`. Don't add new actions in that form.
+- **Error paths**: Write-action tests cover each reason that the action and its `check*` action give (no account or chain, validation, on-chain flags), and the error of `writeContract`, as the `gateway` tests do.
 - **README**: Only purpose, export names and one example. Update it only when an export is added, renamed or removed. Never describe params or implementation; params go in TSDoc on the params type. For cli: commands, flags and output format.
-- **Match sibling packages**: A new package or action follows the closest existing one (`earn`, `gateway`, `bridge`) in validation, error events, the order of steps and test coverage. Note each intended difference in the PR.
+- **Match sibling packages**: A new package or action follows the closest migrated one (`gateway`) in validation, `check*` reasons and test coverage. Note each intended difference in the PR.
 - **Write action safety**:
   - Min-out params are required, with no `0n` default.
   - The signer is the wallet client's account, not a separate `account` param.
-  - On-chain flags such as `enabled` are checked before sending.
-  - A LayerZero fee is quoted again after any approval, right before the send. Check the native balance against the fee plus gas before the first transaction and again before the send.
+  - On-chain flags such as `enabled` are checked before sending: the flow calls the `check*` action in the `before` of the step.
+  - A LayerZero fee is quoted again after any approval, in the `before` of the send step. Check the native balance against the fee plus gas before the first transaction and again before the send.
 - **OFT amounts**: Amounts that cross an OFT lose the dust below the shared decimals. Use the received amount for what the destination holds, and keep the sent or minted amount where accounting needs both.
 
 ### API project

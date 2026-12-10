@@ -217,7 +217,7 @@ The app sends `continue` when the chain is ready, for example on a "Prove" click
 
 Give `before` a typed parameter (`StepContext<Input>`). TypeScript then knows the type of `data` in the other hooks, and of `results[stepId]`.
 
-`ctx` has `account`, `chainId`, `input`, `publicClients` (by chain id), `walletClient`, `results` (the `before` data of each step), `receipts`, `signatures`, `retries` (0 on the first send) and `visit` (0 on the first visit of the step).
+`ctx` has `account`, `chainId`, `input`, `publicClients` (by chain id), `walletClient`, `results` (the `before` data of each step), `receipts`, `signatures`, `resendCount` (0 on the first send) and `visit` (0 on the first visit of the step).
 
 Flow options:
 
@@ -236,7 +236,7 @@ A flow has:
 - `on` / `off`: typed events. The names come from the step ids, for example `user-signed-deposit`, `deposit-transaction-succeeded`, `approve-skipped`, `cooldown-waiting`, `flow-paused` and `flow-succeeded`. The `change` event comes on each change of the snapshot. `flow-succeeded` and `flow-abandoned` tell that the flow ended. `flow-disposed` comes when the store removes the flow, and `unexpected-error` comes on a defect of the engine.
 - `can(command)` / `send(command)`: `{ type: "retry" | "continue" | "abandon" }`.
 
-`waitForOutcome(flow)` waits for one attempt. It resolves on success or at a gate. It rejects with `FlowPausedError` when the flow pauses, with `FlowAbandonedError` when the flow is abandoned, with `FlowDisposedError` when the store removes the flow, and with the error of `unexpected-error`.
+`waitForOutcome(flow)` waits for one attempt. It resolves on success or at a gate. It rejects with `FlowPausedError` when the flow pauses, with `FlowAbandonedError` when the flow is abandoned, with `FlowDisposedError` when the store removes the flow before it reaches an outcome, and with the error of `unexpected-error`.
 
 The store saves each change in `storage`, with one entry for each account (`<key>:<account>`). `restore(clients)` resumes the saved flows of the account of the wallet clients. `remove(flowId)` stops the flow in this tab and deletes its saved copy. Other methods: `get(flowId)`, `list()`, `onFlow(listener)` and `subscribe(listener)`.
 
