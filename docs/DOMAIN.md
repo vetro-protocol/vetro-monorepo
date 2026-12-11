@@ -210,6 +210,17 @@ Divides the projected net revenue into two parts:
 - **Projected lazy yield**: (reserves − staked) × blended APY.
 - **Projected staking spread**: net revenue − lazy yield, which is staked × (blended APY − staker APR). It is usually negative.
 
+##### Protocol revenue
+
+The revenue that a gateway earned in the past. It is historical, not a projection.
+
+- **Strategy profit**: the treasury share (`balanceOf(treasury) ÷ totalSupply`) of the profit that strategies report to their yield vault after the performance fee, plus that fee, which goes to the protocol.
+- **Strategy losses**: the treasury share of the losses that strategies report.
+- **Strategy yield**: strategy profit − strategy losses.
+- **Fee revenue**: the gateway mint and redeem fees.
+
+Protocol revenue = strategy yield + fee revenue. Amounts are in the pegged token at par (1 USDC = 1 VUSD).
+
 ##### Balance sheet
 
 The backing, the circulating supply and the surplus of the pegged token. The **backing** is the sum of two parts. The card shows it in the "Total reserves" row:
