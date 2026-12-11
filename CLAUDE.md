@@ -52,12 +52,16 @@ The `web/` app exposes the Swap, Earn, Borrow, Bridge, Liquidity, and Analytics 
 - **Tests must be able to fail**: A test must fail if the behavior in its title breaks. Perform the action it names (focus, retry, submit) and assert the result. Use non-default inputs, such as a non-zero min-out, so a dropped parameter shows up.
 - **Isolation**: Reset shared state between tests, such as the pointer position, timers and mocks, so a test doesn't depend on the one before it.
 
+### Docs
+
+- **READMEs**: A README is an overview: what the workspace is, how to set it up and use it, and its contract. Update it only when someone using the workspace (a caller, an operator, a developer running it) needs to know about the change to keep using it correctly. Put the non-obvious why in a comment or TSDoc next to the code, and the rest in the PR description. The workspace lines below say what a README must keep, not all it may hold: keep anything else that passes the test.
+
 ### Packages (`packages/`)
 
 - **Contract address param**: Name the target contract's param `address` in new actions, as viem does. Some older actions use `vaultAddress`/`gatewayAddress`/`oftAddress`; don't copy those names.
 - **Write actions**: Return `{ emitter, promise }` via `to-promise-event`, even for single transactions. Wrap third-party write actions that return a bare hash instead of re-exporting them.
 - **Error paths**: Write-action tests cover every error event the action emits (validation, user rejection, failed transaction), as the sibling actions' tests do.
-- **README**: Only purpose, export names and one example. Update it only when an export is added, renamed or removed. Never describe params or implementation; params go in TSDoc on the params type. For cli: commands, flags and output format.
+- **README**: Purpose, how it works where the caller must know (e.g. auto-approval, dust), examples where they help, each export with one line on what it does or returns and its non-obvious defaults, and the events with when they fire; for `cli`, commands, flags and output format. Param details go in TSDoc on the params type.
 - **Match sibling packages**: A new package or action follows the closest existing one (`earn`, `gateway`, `bridge`) in validation, error events, the order of steps and test coverage. Note each intended difference in the PR.
 - **Write action safety**:
   - Min-out params are required, with no `0n` default.
@@ -76,10 +80,11 @@ Endpoints:
 - **Caching**: Don't cache a response, with `cache()` or `Cache-Control`, when the server checks its values against live config or env vars. Clients would read stale values after a deploy.
 - **Upstream failures**: When an upstream fetch fails, keep the last good cached value. Never write partial data to the cache, and never return 200 with missing values replaced by zero. A response with a missing or non-finite value (`NaN`, a missing field, or `null` coerced to `0`) counts as a failure, unless the field is documented as nullable. A missing value may be `null` only when `api/README.md` documents the field as nullable and clients show it as unknown (e.g. `apr` and `volumeUsd24h` on `/liquidity/pools`).
 
-`api/README.md`: Only URL, params, one sample response, units, nullability, status codes, the maximum age of the data, and env vars. Update it only when one of these changes. Never describe implementation (caches, fallbacks, sources, order of reads); put that in the PR description.
+`api/README.md`: URL, params, one sample response, units, nullability, status codes, how soon an address's own changes show up, env vars, and setup and deploy commands.
 
 ### Subgraphs and indexers (`subgraphs/`)
 
+- **README**: What it indexes, the meaning of its entities and fields, setup (prerequisites, env vars, commands) and the deployment procedure.
 - **Requester**: Take the user from the event's account param, never from `tx.from`, which is the relayer or bundler for Safe and ERC-4337 wallets.
 - **Reading lists**: Never rely on the default `first` (100). Page with `paginateSubgraphQuery` or `paginateHasuraQuery` (`api/src/`), with a cursor on the full sort order. When the set can change between pages, such as open tickets, read an aggregate entity instead of summing the pages.
 - **Ordering**: Sort keys must give a total order. Break ties by block, log index and id.
