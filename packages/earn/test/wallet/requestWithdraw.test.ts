@@ -272,10 +272,10 @@ describe("requestWithdraw", function () {
     expect(onSettled).toHaveBeenCalledOnce();
   });
 
-  it("should emit 'request-withdraw-failed' when receipt fails", async function () {
+  it("should emit 'request-withdraw-failed' when the transaction fails", async function () {
     vi.mocked(writeContract).mockResolvedValue(zeroHash);
     vi.mocked(waitForTransactionReceipt).mockRejectedValue(
-      new Error("Receipt error"),
+      new Error("Transaction failed"),
     );
 
     const { emitter, promise } = requestWithdraw(
@@ -283,15 +283,37 @@ describe("requestWithdraw", function () {
       validParameters,
     );
 
-    const onRequestWithdrawFailed = vi.fn();
+    const onFailed = vi.fn();
     const onSettled = vi.fn();
 
-    emitter.on("request-withdraw-failed", onRequestWithdrawFailed);
+    emitter.on("request-withdraw-failed", onFailed);
     emitter.on("request-withdraw-settled", onSettled);
 
     await promise;
 
-    expect(onRequestWithdrawFailed).toHaveBeenCalledExactlyOnceWith(
+    expect(onFailed).toHaveBeenCalledExactlyOnceWith(expect.any(Error));
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
+  it("should emit 'unexpected-error' when request withdraw throws", async function () {
+    vi.mocked(writeContract).mockImplementation(function () {
+      throw new Error("Unexpected error");
+    });
+
+    const { emitter, promise } = requestWithdraw(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onUnexpectedError = vi.fn();
+    const onSettled = vi.fn();
+
+    emitter.on("unexpected-error", onUnexpectedError);
+    emitter.on("request-withdraw-settled", onSettled);
+
+    await promise;
+
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
     );
     expect(onSettled).toHaveBeenCalledOnce();

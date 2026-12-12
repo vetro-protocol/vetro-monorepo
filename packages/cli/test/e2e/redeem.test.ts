@@ -80,7 +80,7 @@ describe("swap redeem", function () {
     expect(minAmountOut).toBe((preview * 995n) / 1000n);
   });
 
-  it("requires the full preview when --slippage is omitted", async function () {
+  it("applies the default slippage when --slippage is omitted", async function () {
     const request = await runCli<TransactionRequest>(redeemOnFork());
     const { args } = decodeFunctionData({
       abi: redeemAbi,
@@ -91,7 +91,7 @@ describe("swap redeem", function () {
       peggedTokenIn: parseUnits(swapAmount, vusd.decimals),
       tokenOut: usdc.address,
     });
-    expect(args[2]).toBe(preview);
+    expect(args[2]).toBe((preview * 999n) / 1000n);
   });
 
   it("rejects redeeming into a pegged token", async function () {

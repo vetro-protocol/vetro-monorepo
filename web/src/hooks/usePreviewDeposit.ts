@@ -52,6 +52,7 @@ export const previewDepositTokenOptions = ({
       gatewayAddress,
       tokenIn,
     }),
+    refetchInterval: 24_000,
   });
 
 export const usePreviewDeposit = function ({

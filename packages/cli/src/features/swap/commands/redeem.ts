@@ -1,3 +1,4 @@
+import { DEFAULT_SLIPPAGE } from "@vetro-protocol/core";
 import {
   encodeRedeem,
   getMaxWithdraw,
@@ -14,7 +15,7 @@ import {
 } from "../../../lib/args.ts";
 import { type GlobalOptions, createVetroClient } from "../../../lib/client.ts";
 import { printTransactionRequest } from "../../../lib/output.ts";
-import { DEFAULT_SLIPPAGE, applySlippage } from "../../../lib/slippage.ts";
+import { applySlippage } from "../../../lib/slippage.ts";
 import { readGatewayTokenConfig } from "../../../lib/tokenConfig.ts";
 import {
   getGatewayPeggedToken,
@@ -43,7 +44,7 @@ export function register(swap: Command) {
     )
     .option(
       "--slippage <percent>",
-      "Slippage tolerance as a percent with at most one decimal, e.g. 0.5; defaults to 0, which requires the full previewed amount",
+      "Slippage tolerance as a percent with at most one decimal, e.g. 0.5",
       parseSlippage,
       DEFAULT_SLIPPAGE,
     )

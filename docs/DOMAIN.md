@@ -160,6 +160,10 @@ Key terms: **health factor** (above 1.0 safe; at/below 1.0 liquidatable), **LTV*
 
 The circulating supply of the pegged token. The breakdown shows the whitelisted tokens that back it: the treasury `withdrawable` of each token (idle funds plus funds in strategies), in USD.
 
+##### Balance sheet
+
+The same card as in Accounting. The Balance sheet section under Accounting describes it. It shares a row with the TVL card.
+
 ##### Historic TVL
 
 The TVL breakdown over time, with one point per UTC day.
@@ -179,6 +183,10 @@ The value of one share token in the pegged token, over time.
 ##### APY history
 
 The APY of the staking vault, over time.
+
+##### Yield allocation
+
+The same card as in Accounting. The Yield allocation section under Accounting describes it.
 
 #### Accounting
 

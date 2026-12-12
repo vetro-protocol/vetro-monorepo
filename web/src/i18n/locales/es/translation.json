@@ -32,6 +32,7 @@
     "connect-wallet": "Conectar billetera",
     "enter-amount": "Ingrese un monto",
     "exceeds-debt": "El monto excede la deuda",
+    "exceeds-deposit-cap": "El monto excede el límite de depósito de este token",
     "exceeds-max-mint": "El monto excede el límite de acuñación",
     "exceeds-max-request": "El monto excede el límite de solicitud",
     "geo-restriction-title": "Vetro no está disponible en su país",
@@ -49,6 +50,8 @@
     "search": "Buscar",
     "search-token-placeholder": "Buscar por nombre o símbolo",
     "select-token": "Seleccionar un token",
+    "transactions-in-progress": "Transacciones en curso: {{count}}",
+    "transactions-need-attention": "Transacciones que requieren atención: {{count}}",
     "try-different-search": "Intente con un término de búsqueda diferente",
     "wallet-disclaimer": "Al conectar una billetera, usted acepta los <terms>Términos de uso</terms> de Vetro y consiente su <privacy>Política de privacidad</privacy>."
   },
@@ -437,7 +440,6 @@
         "exit-review": "Resumen de la salida",
         "exit-state-error": "No se pudieron cargar los datos de la salida",
         "exit-window-closed": "Ventana de salida cerrada",
-        "exit-window-error": "No se pudo cargar la ventana de salida",
         "fixed-until": "Fija hasta el {{date}}",
         "header-title": "Objetivo de rendimiento fijo",
         "locked-note": "Sus {{symbol}} están bloqueados hasta el {{date}}.\nNo hay salida anticipada.",
@@ -610,6 +612,7 @@
       "form": {
         "allowance-error": "No se pudo cargar el monto autorizado",
         "balance": "Saldo",
+        "deposit-cap-error": "No se pudo cargar el límite de depósito",
         "preview-error": "No se pudo calcular el monto a recibir",
         "queue-info_one": "{{peggedToken}} ingresará a una cola con un período de espera de {{seconds}} segundos. Una vez completado, podrá canjearlo por {{firstSymbol}}.",
         "queue-info_other": "{{peggedToken}} ingresará a una cola con un período de espera de {{seconds}} segundos. Una vez completado, podrá canjearlo por {{allButLast}}, o {{lastSymbol}}.",
@@ -792,12 +795,19 @@
       "title": "veVETRO"
     },
     "wallet": {
+      "activity-badge": {
+        "attention": "Acción requerida",
+        "completed": "Completado",
+        "failed": "Fallido",
+        "pending": "Pendiente"
+      },
       "activity-empty-description-filtered": "Intente ajustar sus filtros.",
       "activity-empty-description-no-transactions": "Vuelva después de su primera transacción.",
       "activity-empty-reset-filters": "Restablecer ajustes",
       "activity-empty-start-swapping": "Empezar a intercambiar",
       "activity-empty-title": "No hay actividad aquí",
       "disconnect-wallet": "Desconectar billetera",
+      "dismiss-flow": "Descartar {{title}}",
       "filter-error": "Error",
       "filter-success": "Éxito",
       "recent-activity": "Actividad reciente",

@@ -32,6 +32,7 @@
     "connect-wallet": "Connect wallet",
     "enter-amount": "Enter an amount",
     "exceeds-debt": "Amount exceeds debt",
+    "exceeds-deposit-cap": "Amount exceeds the deposit cap for this token",
     "exceeds-max-mint": "Amount exceeds mint limit",
     "exceeds-max-request": "Amount exceeds request limit",
     "geo-restriction-title": "Vetro isn't available in your country",
@@ -49,6 +50,8 @@
     "search": "Search",
     "search-token-placeholder": "Search by name or symbol",
     "select-token": "Select a token",
+    "transactions-in-progress": "Transactions in progress: {{count}}",
+    "transactions-need-attention": "Transactions that need attention: {{count}}",
     "try-different-search": "Try searching with a different term",
     "wallet-disclaimer": "By connecting a wallet, you agree to Vetro <terms>Terms of Use</terms> and consent to its <privacy>Privacy Policy</privacy>."
   },
@@ -434,7 +437,6 @@
         "exit-review": "Exit review",
         "exit-state-error": "Error loading exit details",
         "exit-window-closed": "Exit window closed",
-        "exit-window-error": "Error loading exit window",
         "fixed-until": "Fixed until {{date}}",
         "header-title": "Target fixed yield",
         "locked-note": "Your {{symbol}} is locked until {{date}}.\nThere is no early exit.",
@@ -604,6 +606,7 @@
       "form": {
         "allowance-error": "Error loading allowance",
         "balance": "Balance",
+        "deposit-cap-error": "Error loading deposit cap",
         "preview-error": "Failed to calculate amount to receive",
         "queue-info_one": "{{peggedToken}} will enter a queue with a {{seconds}}-second cooldown. Once complete, you can redeem it for {{firstSymbol}}.",
         "queue-info_other": "{{peggedToken}} will enter a queue with a {{seconds}}-second cooldown. Once complete, you can redeem it for {{allButLast}} or {{lastSymbol}}.",
@@ -784,12 +787,19 @@
       "title": "veVETRO"
     },
     "wallet": {
+      "activity-badge": {
+        "attention": "Action required",
+        "completed": "Completed",
+        "failed": "Failed",
+        "pending": "Pending"
+      },
       "activity-empty-description-filtered": "Try adjusting your filters.",
       "activity-empty-description-no-transactions": "Check back after your first transaction.",
       "activity-empty-reset-filters": "Reset view settings",
       "activity-empty-start-swapping": "Start swapping",
       "activity-empty-title": "No activity here",
       "disconnect-wallet": "Disconnect wallet",
+      "dismiss-flow": "Dismiss {{title}}",
       "filter-error": "Error",
       "filter-success": "Success",
       "recent-activity": "Recent activity",
