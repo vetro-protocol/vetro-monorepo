@@ -227,8 +227,7 @@ const runRepayAssets = (
 export const repayAssets = (...args: Parameters<typeof runRepayAssets>) =>
   toPromiseEvent<RepayAssetsEvents>(runRepayAssets(...args));
 
-// eslint-disable-next-line prefer-arrow/prefer-arrow-functions -- package exports use function declarations
-export function encodeRepayAssets({
+export const encodeRepayAssets = ({
   amount,
   marketParams,
   onBehalf,
@@ -236,10 +235,9 @@ export function encodeRepayAssets({
   amount: bigint;
   marketParams: MarketParams;
   onBehalf: Address;
-}) {
-  return encodeFunctionData({
+}) =>
+  encodeFunctionData({
     abi: morphoBlueAbi,
     args: [marketParams, amount, 0n, onBehalf, "0x"],
     functionName: "repay",
   });
-}
