@@ -312,7 +312,7 @@ const runRepayAssets = (
 export const repayAssets = (...args: Parameters<typeof runRepayAssets>) =>
   toPromiseEvent<RepayAssetsEvents>(runRepayAssets(...args));
 
-export const encodeRepayAssets = function ({
+export function encodeRepayAssets({
   amount,
   marketParams,
   onBehalf,
@@ -336,4 +336,4 @@ export const encodeRepayAssets = function ({
     ],
     functionName: "repay",
   });
-};
+}
