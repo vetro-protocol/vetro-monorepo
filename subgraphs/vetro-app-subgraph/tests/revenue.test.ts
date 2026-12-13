@@ -93,6 +93,7 @@ function mockTreasury(
   treasury: Address,
   tokens: Address[],
   vaults: Address[],
+  decimals: i32 = 6,
 ): void {
   createMockedFunction(
     treasury,
@@ -114,7 +115,7 @@ function mockTreasury(
         ethereum.Value.fromUnsignedBigInt(BigInt.fromI32(86400)),
         ethereum.Value.fromBoolean(true),
         ethereum.Value.fromBoolean(true),
-        ethereum.Value.fromI32(6),
+        ethereum.Value.fromI32(decimals),
       ]);
   }
 }
@@ -402,6 +403,19 @@ describe("revenue", function () {
       gatewayString,
       "treasury",
       treasuryB.toHexString(),
+    );
+  });
+
+  test("keeps the first Vault data when a new Treasury registers the same vault", function () {
+    mockTreasury(treasuryB, [usdt], [vault], 18);
+    updateTreasury(treasuryA, treasuryB);
+
+    assert.fieldEquals("Vault", vaultString, "assetDecimals", "6");
+    assert.fieldEquals(
+      "WhitelistedTokenState",
+      `${gatewayString}-${usdt.toHexString()}`,
+      "decimals",
+      "18",
     );
   });
 
