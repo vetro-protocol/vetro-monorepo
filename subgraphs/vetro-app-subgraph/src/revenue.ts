@@ -153,6 +153,9 @@ function createGatewayContext(gateway: Bytes): DataSourceContext {
   return context;
 }
 
+const getGatewayTokenId = (gateway: Bytes, token: Bytes): string =>
+  `${gateway.toHexString()}-${token.toHexString()}`;
+
 function registerToken(
   gateway: Bytes,
   treasuryAddress: Address,
@@ -163,7 +166,7 @@ function registerToken(
   const decimals = config.getDecimals();
 
   const tokenState = new WhitelistedTokenState(
-    `${gateway.toHexString()}-${token.toHexString()}`,
+    getGatewayTokenId(gateway, token),
   );
   tokenState.decimals = decimals;
   tokenState.save();
@@ -240,11 +243,8 @@ export function handleAddedToWhitelist(event: AddedToWhitelist): void {
   registerToken(gateway, event.address, event.params.token);
 }
 
-const getTokenFeeId = (gateway: Bytes, token: Bytes): string =>
-  `${gateway.toHexString()}-${token.toHexString()}`;
-
 function loadTokenFee(gateway: Bytes, token: Bytes): GatewayTokenFee {
-  const id = getTokenFeeId(gateway, token);
+  const id = getGatewayTokenId(gateway, token);
   let tokenFee = GatewayTokenFee.load(id);
   if (tokenFee === null) {
     tokenFee = new GatewayTokenFee(id);
@@ -296,7 +296,7 @@ export function handleDeposit(event: Deposit): void {
     return;
   }
   const tokenState = WhitelistedTokenState.load(
-    `${gateway.toHexString()}-${token.toHexString()}`,
+    getGatewayTokenId(gateway, token),
   );
   if (tokenState === null) {
     log.warning("Deposit of unknown token {} in tx {}", [
