@@ -1,15 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import type { Address, Client } from "viem";
+import { gatewayAddresses } from "@vetro-protocol/gateway";
+import { getTreasury } from "@vetro-protocol/gateway/actions";
+import { getSanctionsList } from "@vetro-protocol/treasury/actions";
+import { type Address, type Client, isAddressEqual, zeroAddress } from "viem";
 import { readContract } from "viem/actions";
 import { useAccount } from "wagmi";
 
 import { useEthereumClient } from "./useEthereumClient";
 
-// The RedStone sanctions oracle is a contract deployed on Ethereum mainnet
-const sanctionsOracleAddress =
-  "0x574Ad490fE8087B580DB227a8Ca7EfB7C19Dc8C4" as const;
-
-const sanctionsOracleAbi = [
+const sanctionsListAbi = [
   {
     inputs: [{ name: "addr", type: "address" }],
     name: "isSanctioned",
@@ -19,32 +18,53 @@ const sanctionsOracleAbi = [
   },
 ] as const;
 
-const fetchIsSanctioned = ({
+export const fetchIsSanctioned = async function ({
   address,
   client,
 }: {
   address: Address;
   client: Client;
-}) =>
-  readContract(client, {
-    abi: sanctionsOracleAbi,
-    address: sanctionsOracleAddress,
-    args: [address],
-    functionName: "isSanctioned",
+}) {
+  const checks = gatewayAddresses.map(async function (gatewayAddress) {
+    try {
+      const treasuryAddress = await getTreasury(client, {
+        address: gatewayAddress,
+      });
+      const sanctionsListAddress = await getSanctionsList(client, {
+        address: treasuryAddress,
+      });
+      if (isAddressEqual(sanctionsListAddress, zeroAddress)) {
+        return false;
+      }
+      return await readContract(client, {
+        abi: sanctionsListAbi,
+        address: sanctionsListAddress,
+        args: [address],
+        functionName: "isSanctioned",
+      });
+    } catch {
+      // Each Treasury and sanctions list is independent. Fail open for one
+      // unavailable read, while still allowing a successful true result to
+      // block.
+      return false;
+    }
   });
+
+  const results = await Promise.all(checks);
+  return results.some(Boolean);
+};
 
 export const useIsSanctioned = function () {
   const { address } = useAccount();
   const client = useEthereumClient();
 
-  // Fail-open: RPC errors resolve as unrestricted so the app remains usable. It
-  // seems likely that RPC errors will also prevent any use of the app so this
-  // is a reasonable tradeoff.
+  // Fail open on unavailable reads: contracts still revert for sanctioned
+  // senders, and an RPC outage must not lock every user out of the app.
   const { data: isSanctioned = false } = useQuery({
     enabled: !!address && !!client,
     queryFn: () => fetchIsSanctioned({ address: address!, client: client! }),
-    // The oracle lives on mainnet and the result is chain-agnostic, so
-    // address alone is a sufficient cache key.
+    // Treasury and sanctions-list checks are chain-independent for each
+    // connected address, so address alone is a sufficient cache key.
     queryKey: ["is-sanctioned", address],
     retry: false,
     // Sanction status changes very infrequently; avoid unnecessary mainnet RPC

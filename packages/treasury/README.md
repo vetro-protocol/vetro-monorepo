@@ -11,6 +11,7 @@ pnpm add @vetro-protocol/treasury viem
 ## Overview
 
 - Read-only — no wallet actions, no events. The treasury is administered separately; consumers query it.
+- `getSanctionsList` identifies the sanctions-list contract configured for the treasury.
 - `getWhitelistedTokens` lists every underlying asset the treasury accepts.
 - `getTokenConfig` / `getPrice` return the per-token configuration and oracle price (denominated in the gateway's peg unit; convert to USD via the matching `Gateway.pegBaseSymbol`).
 - `getReserve` returns the total value of every whitelisted token the treasury holds, as the treasury values it on-chain, so it always matches the protocol's own valuation.
@@ -48,6 +49,7 @@ The same actions are also available via the `.extend()` factory (`treasuryPublic
   - `getKeeperRole(client, { address })` — the `bytes32` hash of the treasury's keeper role.
   - `getPrice(client, { address, token })` — oracle price for a whitelisted token, as the tuple `[latestPrice, unitPrice]`, in the treasury's peg unit.
   - `getReserve(client, { address })` — the total value of all whitelisted tokens the treasury holds (its balance plus each token's vault position), in the pegged token (18 decimals).
+  - `getSanctionsList(client, { address })` — the configured sanctions-list contract, or the zero address when sanctions checks are disabled.
   - `getTokenConfig(client, { address, token })` — per-token configuration as named fields: `decimals`, `depositActive`, `oracle`, `stalePeriod`, `vault` and `withdrawActive`.
   - `getWhitelistedTokens(client, { address })` — full list of accepted underlying tokens.
   - `getWithdrawable(client, { address, token })` — current withdrawable amount for `token`.

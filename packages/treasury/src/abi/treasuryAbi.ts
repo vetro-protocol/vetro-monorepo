@@ -50,6 +50,19 @@ export const treasuryAbi = [
     type: "function",
   },
   {
+    inputs: [],
+    name: "sanctionsList",
+    outputs: [
+      {
+        internalType: "address",
+        name: "",
+        type: "address",
+      },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
     inputs: [
       {
         internalType: "address",
