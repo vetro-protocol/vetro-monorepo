@@ -13,6 +13,7 @@ describe("help", function () {
     ["borrow", "markets"],
     ["borrow", "position"],
     ["borrow", "positions"],
+    ["borrow", "repay"],
     ["borrow", "supply-collateral"],
     ["gateways"],
     ["swap"],
