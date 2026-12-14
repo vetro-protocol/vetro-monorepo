@@ -213,10 +213,6 @@ export function handleUpdatedTreasury(event: UpdatedTreasury): void {
   gatewayState.treasury = treasuryAddress;
   gatewayState.save();
 
-  if (treasuryAddress.equals(Address.zero())) {
-    return;
-  }
-
   if (TreasuryEntity.load(treasuryAddress) === null) {
     const treasury = new TreasuryEntity(treasuryAddress);
     treasury.gateway = gateway;
@@ -281,10 +277,9 @@ function isProtocolDeposit(
   if (treasuryBytes === null) {
     return false;
   }
-  const treasury = Address.fromBytes(treasuryBytes);
-  return (
-    !treasury.equals(Address.zero()) &&
-    Treasury.bind(treasury).hasRole(ummRole, receiver)
+  return Treasury.bind(Address.fromBytes(treasuryBytes)).hasRole(
+    ummRole,
+    receiver,
   );
 }
 
@@ -405,10 +400,9 @@ function handleStrategyReport(
   const yieldVault = YieldVault.bind(event.address);
   const totalSupply = yieldVault.totalSupply();
 
-  const treasury = Gateway.bind(Address.fromBytes(vault.gateway)).treasury();
-  const treasuryShares = treasury.equals(Address.zero())
-    ? zero
-    : yieldVault.balanceOf(treasury);
+  const treasuryShares = yieldVault.balanceOf(
+    Gateway.bind(Address.fromBytes(vault.gateway)).treasury(),
+  );
 
   const delta = new RevenueDelta();
   const isEarning = profit.gt(zero);
