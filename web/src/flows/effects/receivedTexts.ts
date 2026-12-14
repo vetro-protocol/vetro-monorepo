@@ -1,0 +1,112 @@
+import {
+  getClaimActivityText,
+  getStakeActivityText,
+  getSwapActivity,
+} from "components/swapForm/swapActivity";
+import { type FlowEntry, isEntryOf } from "flows/meta";
+import i18next from "i18next";
+import type { TokenWithGateway } from "types";
+import { getReceivedAmount } from "utils/receipt";
+import { type Address, formatUnits, type TransactionReceipt } from "viem";
+
+const formatReceived = function ({
+  receipt,
+  receiver,
+  token,
+}: {
+  receipt: TransactionReceipt;
+  receiver: Address;
+  token: TokenWithGateway;
+}) {
+  const amount = getReceivedAmount({
+    account: receiver,
+    logs: receipt.logs,
+    token: token.address,
+  });
+  return amount === undefined ? undefined : formatUnits(amount, token.decimals);
+};
+
+const getDepositTexts = function ({
+  entry,
+  receipt,
+  stepId,
+}: {
+  entry: Extract<FlowEntry, { meta: { type: "gateway.deposit" } }>;
+  receipt: TransactionReceipt;
+  stepId: string;
+}) {
+  const { input, results } = entry.flow.getSnapshot();
+  const { fromAmount, fromToken, toToken } = entry.meta;
+  if (stepId === "stake") {
+    const assets = results.stake?.assets;
+    return assets === undefined
+      ? undefined
+      : {
+          text: getStakeActivityText({
+            amount: formatUnits(assets, toToken.decimals),
+            t: i18next.t,
+            token: toToken,
+          }),
+        };
+  }
+  const toAmount =
+    stepId === "deposit"
+      ? formatReceived({ receipt, receiver: input.receiver, token: toToken })
+      : undefined;
+  if (toAmount === undefined) {
+    return undefined;
+  }
+  const { activity, toast } = getSwapActivity({
+    fromAmount,
+    fromToken,
+    t: i18next.t,
+    toAmount,
+    toToken,
+  });
+  return { text: activity.text, toast };
+};
+
+const getRedeemTexts = function ({
+  entry,
+  receipt,
+}: {
+  entry: Extract<FlowEntry, { meta: { type: "gateway.redeem" } }>;
+  receipt: TransactionReceipt;
+}) {
+  const { input } = entry.flow.getSnapshot();
+  const { fromAmount, fromToken, source, toToken } = entry.meta;
+  const toAmount = formatReceived({
+    receipt,
+    receiver: input.receiver,
+    token: toToken,
+  });
+  if (toAmount === undefined) {
+    return undefined;
+  }
+  const amounts = { fromAmount, fromToken, t: i18next.t, toAmount, toToken };
+  if (source === "queue") {
+    return { text: getClaimActivityText(amounts) };
+  }
+  const { activity, toast } = getSwapActivity(amounts);
+  return { text: activity.text, toast };
+};
+
+// The texts of a tracked step are saved with the preview of the form. A Retry
+// can quote again, so a swap step builds them again from what it received.
+export const getReceivedTexts = function ({
+  entry,
+  receipt,
+  stepId,
+}: {
+  entry: FlowEntry;
+  receipt: TransactionReceipt;
+  stepId: string;
+}) {
+  if (isEntryOf(entry, "gateway.deposit")) {
+    return getDepositTexts({ entry, receipt, stepId });
+  }
+  if (isEntryOf(entry, "gateway.redeem") && stepId === "redeem") {
+    return getRedeemTexts({ entry, receipt });
+  }
+  return undefined;
+};
