@@ -16,7 +16,7 @@
       "ignoreDependencies": ["assemblyscript"]
     },
     "subgraphs/vetro-app-subgraph": {
-      "entry": ["src/earn.ts", "tests/*.test.ts"],
+      "entry": ["src/earn.ts", "src/gateway.ts", "tests/*.test.ts"],
       "ignoreDependencies": ["assemblyscript"]
     }
   }
