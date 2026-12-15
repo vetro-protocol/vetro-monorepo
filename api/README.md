@@ -186,7 +186,7 @@ Returns `400` for malformed parameters, `404` for an unknown gateway, and
 Known gateway address and valid `period` (`3m`, `6m` or `1y`). Returns the
 weekly protocol revenue of the gateway. Amounts are strings in the pegged
 token's smallest unit. Weeks start on Monday 00:00 UTC, and `timestamp` is milliseconds. The last week is the current, partial week. `total` is the revenue of all the history, whatever
-the period. Returns `400` for malformed parameters, `404` for an unknown gateway, and `500` if the subgraph request fails.
+the period. Returns `400` for malformed parameters, `404` for an unknown gateway, and `502` if the subgraph request fails.
 
 ```jsonc
 {

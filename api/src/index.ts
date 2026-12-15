@@ -288,7 +288,10 @@ app.get(
       });
       return c.json(data);
     } catch (error) {
-      throw new Error(`Failed to get revenue history: ${error.message}`);
+      throw withCause({
+        cause: error,
+        message: `Failed to get revenue history: ${error.message}`,
+      });
     }
   },
 );
