@@ -4,10 +4,10 @@ import {
   getKeeperRole,
   getPrice,
   getReserve,
-  getSanctionsList,
   getTokenConfig,
   getWhitelistedTokens,
   getWithdrawable,
+  isSanctioned,
 } from "./actions/public/index.ts";
 
 // Export ABI
@@ -21,12 +21,12 @@ export const treasuryPublicActions = () => (client: Client) => ({
     getPrice(client, params),
   getReserve: (params: Parameters<typeof getReserve>[1]) =>
     getReserve(client, params),
-  getSanctionsList: (params: Parameters<typeof getSanctionsList>[1]) =>
-    getSanctionsList(client, params),
   getTokenConfig: (params: Parameters<typeof getTokenConfig>[1]) =>
     getTokenConfig(client, params),
   getWhitelistedTokens: (params: Parameters<typeof getWhitelistedTokens>[1]) =>
     getWhitelistedTokens(client, params),
   getWithdrawable: (params: Parameters<typeof getWithdrawable>[1]) =>
     getWithdrawable(client, params),
+  isSanctioned: (params: Parameters<typeof isSanctioned>[1]) =>
+    isSanctioned(client, params),
 });

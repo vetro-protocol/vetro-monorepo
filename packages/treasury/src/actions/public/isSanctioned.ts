@@ -4,9 +4,10 @@ import { readContract } from "viem/actions";
 
 import { treasuryAbi } from "../../abi/treasuryAbi.ts";
 
-export async function getSanctionsList(
+export async function isSanctioned(
   client: Client,
   parameters: {
+    account: Address;
     address: Address;
   },
 ) {
@@ -22,9 +23,14 @@ export async function getSanctionsList(
     throw new Error("Treasury address is invalid");
   }
 
+  if (!isAddressValid(parameters.account)) {
+    throw new Error("Account is invalid");
+  }
+
   return readContract(client, {
     abi: treasuryAbi,
     address: parameters.address,
-    functionName: "sanctionsList",
+    args: [parameters.account],
+    functionName: "isSanctioned",
   });
 }

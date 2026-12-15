@@ -50,13 +50,13 @@ export const treasuryAbi = [
     type: "function",
   },
   {
-    inputs: [],
-    name: "sanctionsList",
+    inputs: [{ name: "account", type: "address" }],
+    name: "isSanctioned",
     outputs: [
       {
-        internalType: "address",
+        internalType: "bool",
         name: "",
-        type: "address",
+        type: "bool",
       },
     ],
     stateMutability: "view",
