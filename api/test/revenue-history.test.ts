@@ -20,7 +20,6 @@ const indexedTimestamp = monday + 2 * 86400 + 3600;
 
 const revenue = {
   mintFees: "1000000000000000",
-  performanceFees: "0",
   redeemFees: "7000000000000000",
   strategyLosses: "2000000000000000000",
   strategyProfit: "5000000000000000000",
@@ -28,7 +27,6 @@ const revenue = {
 
 const zeroRevenue = {
   mintFees: "0",
-  performanceFees: "0",
   redeemFees: "0",
   strategyLosses: "0",
   strategyProfit: "0",
@@ -36,7 +34,6 @@ const zeroRevenue = {
 
 const total = {
   mintFees: "11",
-  performanceFees: "22",
   redeemFees: "33",
   strategyLosses: "44",
   strategyProfit: "55",

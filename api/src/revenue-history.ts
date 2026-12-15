@@ -17,7 +17,6 @@ export const validPeriods = Object.keys(periodToWeeks);
 
 const revenueFields = [
   "mintFees",
-  "performanceFees",
   "redeemFees",
   "strategyLosses",
   "strategyProfit",

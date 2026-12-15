@@ -192,7 +192,6 @@ the period. Returns `400` for malformed parameters, `404` for an unknown gateway
 {
   "total": {
     "mintFees": "0",
-    "performanceFees": "0",
     "redeemFees": "1250430000000000000000",
     "strategyLosses": "312000000000000000000",
     "strategyProfit": "48210550000000000000000",
@@ -200,7 +199,6 @@ the period. Returns `400` for malformed parameters, `404` for an unknown gateway
   "weeks": [
     {
       "mintFees": "0",
-      "performanceFees": "0",
       "redeemFees": "84000000000000000000",
       "strategyLosses": "0",
       "strategyProfit": "3120440000000000000000",
