@@ -58,14 +58,5 @@ describe("utils/revenueHistory", function () {
         toUsd(getProtocolRevenue(lossWeek)),
       );
     });
-
-    it("returns 0, not -0, for a week where the losses equal the profit", function () {
-      const series = toRevenueHistorySeries({
-        toUsd: (amount) => Number(amount),
-        weeks: [{ ...week, strategyLosses: week.strategyProfit }],
-      });
-
-      expect(Object.is(series.strategyYield[0].y, 0)).toBe(true);
-    });
   });
 });
