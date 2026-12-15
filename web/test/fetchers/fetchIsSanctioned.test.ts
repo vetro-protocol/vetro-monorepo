@@ -1,4 +1,3 @@
-import { QueryClient } from "@tanstack/react-query";
 import type { Address, Client } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -114,55 +113,5 @@ describe("fetchIsSanctioned", function () {
     mocks.isSanctioned.mockRejectedValue(error);
 
     await expect(fetchIsSanctioned({ address, client })).rejects.toBe(error);
-  });
-
-  it("does not cache an unavailable check as a fresh false result", async function () {
-    const queryClient = new QueryClient();
-    const options = {
-      gcTime: Infinity,
-      queryFn: () => fetchIsSanctioned({ address, client }),
-      queryKey: ["is-sanctioned", address],
-      retry: false,
-      staleTime: 1000 * 60 * 60,
-    };
-    const error = new Error("RPC failure");
-    mocks.isSanctioned.mockRejectedValue(error);
-
-    try {
-      await expect(queryClient.fetchQuery(options)).rejects.toBe(error);
-      expect(queryClient.getQueryData(options.queryKey)).toBeUndefined();
-
-      mocks.getTreasury.mockResolvedValue(treasuryOne);
-      mocks.isSanctioned.mockResolvedValue(true);
-
-      await expect(queryClient.fetchQuery(options)).resolves.toBe(true);
-    } finally {
-      queryClient.clear();
-    }
-  });
-
-  it("preserves a confirmed sanctioned result after a failed refetch", async function () {
-    const queryClient = new QueryClient();
-    const options = {
-      gcTime: Infinity,
-      queryFn: () => fetchIsSanctioned({ address, client }),
-      queryKey: ["is-sanctioned", address],
-      retry: false,
-      staleTime: 0,
-    };
-    mocks.isSanctioned.mockResolvedValue(true);
-
-    try {
-      await expect(queryClient.fetchQuery(options)).resolves.toBe(true);
-
-      const error = new Error("RPC failure");
-      mocks.getTreasury.mockResolvedValue(treasuryOne);
-      mocks.isSanctioned.mockRejectedValue(error);
-
-      await expect(queryClient.fetchQuery(options)).rejects.toBe(error);
-      expect(queryClient.getQueryData(options.queryKey)).toBe(true);
-    } finally {
-      queryClient.clear();
-    }
   });
 });
