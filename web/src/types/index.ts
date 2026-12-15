@@ -34,6 +34,19 @@ type TvlHistoryToken = {
   withdrawable: string;
 };
 
+type Revenue = {
+  mintFees: string;
+  performanceFees: string;
+  redeemFees: string;
+  strategyLosses: string;
+  strategyProfit: string;
+};
+
+export type RevenueHistory = {
+  total: Revenue;
+  weeks: (Revenue & { timestamp: number })[];
+};
+
 export type TvlHistoryEntry = {
   pegBaseUsdPrice: number | null;
   peggedTokenAddress: Address;
