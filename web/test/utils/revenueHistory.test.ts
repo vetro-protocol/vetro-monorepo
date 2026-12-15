@@ -7,7 +7,6 @@ import {
 
 const week = {
   mintFees: "3000000000000000000",
-  performanceFees: "1000000000000000000",
   redeemFees: "4000000000000000000",
   strategyLosses: "20000000000000000000",
   strategyProfit: "50000000000000000000",
@@ -17,7 +16,7 @@ const week = {
 describe("utils/revenueHistory", function () {
   describe("getProtocolRevenue", function () {
     it("adds the fees to the profit minus the losses", function () {
-      // 50 - 20 + 3 + 4, and the performance fee is already in the profit
+      // 50 - 20 + 3 + 4
       expect(getProtocolRevenue(week)).toBe(37_000_000_000_000_000_000n);
     });
 

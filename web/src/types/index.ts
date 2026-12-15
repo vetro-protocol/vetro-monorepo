@@ -36,7 +36,6 @@ type TvlHistoryToken = {
 
 type Revenue = {
   mintFees: string;
-  performanceFees: string;
   redeemFees: string;
   strategyLosses: string;
   strategyProfit: string;
