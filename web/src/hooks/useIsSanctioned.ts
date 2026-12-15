@@ -13,7 +13,8 @@ const isSanctionedOptions = ({
 }) =>
   queryOptions({
     enabled: !!address && !!client,
-    queryFn: () => fetchIsSanctioned({ address: address!, client: client! }),
+    queryFn: ({ client: queryClient }) =>
+      fetchIsSanctioned({ address: address!, client: client!, queryClient }),
     // Checks always use mainnet, independently of the connected wallet's chain.
     queryKey: ["is-sanctioned", address],
     retry: false,

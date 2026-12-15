@@ -1,20 +1,28 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { gatewayAddresses } from "@vetro-protocol/gateway";
-import { getTreasury } from "@vetro-protocol/gateway/actions";
 import { isSanctioned } from "@vetro-protocol/treasury/actions";
+import { treasuryAddressOptions } from "hooks/useTreasuryAddress";
+import { mainnet } from "networks/mainnet";
 import type { Address, Client } from "viem";
 
 export const fetchIsSanctioned = async function ({
   address,
   client,
+  queryClient,
 }: {
   address: Address;
   client: Client;
+  queryClient: QueryClient;
 }) {
   const results = await Promise.allSettled(
     gatewayAddresses.map(async function (gatewayAddress) {
-      const treasuryAddress = await getTreasury(client, {
-        address: gatewayAddress,
-      });
+      const treasuryAddress = await queryClient.ensureQueryData(
+        treasuryAddressOptions({
+          chainId: mainnet.id,
+          client,
+          gatewayAddress,
+        }),
+      );
       return isSanctioned(client, {
         account: address,
         address: treasuryAddress,

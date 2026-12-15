@@ -1,5 +1,8 @@
+import { QueryClient } from "@tanstack/react-query";
+import { treasuryAddressOptions } from "hooks/useTreasuryAddress";
+import { mainnet } from "networks/mainnet";
 import type { Address, Client } from "viem";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchIsSanctioned } from "../../src/fetchers/fetchIsSanctioned";
 
@@ -32,17 +35,28 @@ const treasuryTwo = "0x0000000000000000000000000000000000000202" as Address;
 const client: Client = {};
 
 describe("fetchIsSanctioned", function () {
+  let queryClient: QueryClient;
+
   beforeEach(function () {
     vi.resetAllMocks();
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { gcTime: Infinity, retry: false } },
+    });
     mocks.getTreasury
       .mockResolvedValueOnce(treasuryOne)
       .mockResolvedValueOnce(treasuryTwo);
   });
 
+  afterEach(function () {
+    queryClient.clear();
+  });
+
   it("checks each gateway's treasury for the requested account", async function () {
     mocks.isSanctioned.mockResolvedValue(false);
 
-    await expect(fetchIsSanctioned({ address, client })).resolves.toBe(false);
+    await expect(
+      fetchIsSanctioned({ address, client, queryClient }),
+    ).resolves.toBe(false);
     expect(mocks.getTreasury).toHaveBeenCalledTimes(2);
     expect(mocks.getTreasury).toHaveBeenNthCalledWith(1, client, {
       address: mocks.gatewayAddresses[0],
@@ -68,7 +82,9 @@ describe("fetchIsSanctioned", function () {
       .mockResolvedValueOnce(treasuryTwo);
     mocks.isSanctioned.mockResolvedValue(true);
 
-    await expect(fetchIsSanctioned({ address, client })).resolves.toBe(true);
+    await expect(
+      fetchIsSanctioned({ address, client, queryClient }),
+    ).resolves.toBe(true);
   });
 
   it.each([0, 1])(
@@ -84,7 +100,9 @@ describe("fetchIsSanctioned", function () {
           .mockRejectedValueOnce(new Error("RPC failure"));
       }
 
-      await expect(fetchIsSanctioned({ address, client })).resolves.toBe(true);
+      await expect(
+        fetchIsSanctioned({ address, client, queryClient }),
+      ).resolves.toBe(true);
     },
   );
 
@@ -104,7 +122,9 @@ describe("fetchIsSanctioned", function () {
           .mockRejectedValueOnce(error);
       }
 
-      await expect(fetchIsSanctioned({ address, client })).rejects.toBe(error);
+      await expect(
+        fetchIsSanctioned({ address, client, queryClient }),
+      ).rejects.toBe(error);
     },
   );
 
@@ -112,6 +132,66 @@ describe("fetchIsSanctioned", function () {
     const error = new Error("RPC failure");
     mocks.isSanctioned.mockRejectedValue(error);
 
-    await expect(fetchIsSanctioned({ address, client })).rejects.toBe(error);
+    await expect(
+      fetchIsSanctioned({ address, client, queryClient }),
+    ).rejects.toBe(error);
+  });
+
+  it("reuses the shared mainnet treasury cache while refreshing sanctions", async function () {
+    await Promise.all(
+      mocks.gatewayAddresses.map((gatewayAddress) =>
+        queryClient.ensureQueryData(
+          treasuryAddressOptions({
+            chainId: mainnet.id,
+            client,
+            gatewayAddress,
+          }),
+        ),
+      ),
+    );
+    mocks.isSanctioned.mockResolvedValue(false);
+
+    await expect(
+      fetchIsSanctioned({ address, client, queryClient }),
+    ).resolves.toBe(false);
+    mocks.isSanctioned.mockResolvedValue(true);
+    await expect(
+      fetchIsSanctioned({ address, client, queryClient }),
+    ).resolves.toBe(true);
+
+    expect(mocks.getTreasury).toHaveBeenCalledTimes(2);
+    expect(mocks.isSanctioned).toHaveBeenCalledTimes(4);
+    expect(mocks.isSanctioned).toHaveBeenNthCalledWith(3, client, {
+      account: address,
+      address: treasuryOne,
+    });
+    expect(mocks.isSanctioned).toHaveBeenNthCalledWith(4, client, {
+      account: address,
+      address: treasuryTwo,
+    });
+  });
+
+  it("retries a failed treasury lookup without refetching a cached treasury", async function () {
+    const error = new Error("RPC failure");
+    mocks.getTreasury
+      .mockReset()
+      .mockResolvedValueOnce(treasuryOne)
+      .mockRejectedValueOnce(error);
+    mocks.isSanctioned.mockResolvedValue(false);
+
+    await expect(
+      fetchIsSanctioned({ address, client, queryClient }),
+    ).rejects.toBe(error);
+
+    mocks.getTreasury.mockResolvedValueOnce(treasuryTwo);
+
+    await expect(
+      fetchIsSanctioned({ address, client, queryClient }),
+    ).resolves.toBe(false);
+    expect(mocks.getTreasury).toHaveBeenCalledTimes(3);
+    expect(mocks.getTreasury).toHaveBeenNthCalledWith(3, client, {
+      address: mocks.gatewayAddresses[1],
+    });
+    expect(mocks.isSanctioned).toHaveBeenCalledTimes(3);
   });
 });
