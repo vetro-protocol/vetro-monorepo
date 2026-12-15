@@ -15,6 +15,7 @@ import { TokenBalance } from "components/tokenInput/tokenBalance";
 import { TokenSelectorReadOnly } from "components/tokenSelectorReadOnly";
 import { useCloseOnSuccess } from "hooks/useCloseOnSuccess";
 import { useStakeDeposit } from "hooks/useStakeDeposit";
+import type { TFunction } from "i18next";
 import { mainnet } from "networks/mainnet";
 import type { DepositStep } from "pages/earn/components/earnForm/stakeFormReducer";
 import { StakeSubmitButton } from "pages/earn/components/earnForm/stakeSubmitButton";
@@ -78,7 +79,7 @@ const getSubmitTexts = ({
 }: {
   depositStep: DepositStep;
   needsApproval: boolean;
-  t: ReturnType<typeof useTranslation>["t"];
+  t: TFunction;
 }) => ({
   actionText: needsApproval
     ? t("pages.earn.stake.approve-and-deposit")
