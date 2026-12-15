@@ -16,6 +16,7 @@ import { useCloseOnSuccess } from "hooks/useCloseOnSuccess";
 import { useInstantWithdraw } from "hooks/useInstantWithdraw";
 import { useStakedBalance } from "hooks/useStakedBalance";
 import { useStakeWithdraw } from "hooks/useStakeWithdraw";
+import type { TFunction } from "i18next";
 import { mainnet } from "networks/mainnet";
 import type { WithdrawStep } from "pages/earn/components/earnForm/stakeFormReducer";
 import { StakeSubmitButton } from "pages/earn/components/earnForm/stakeSubmitButton";
@@ -75,7 +76,7 @@ const getSubmitTexts = ({
   t,
 }: {
   canInstantWithdraw: boolean | undefined;
-  t: ReturnType<typeof useTranslation>["t"];
+  t: TFunction;
 }) => ({
   actionText: canInstantWithdraw
     ? t("pages.earn.stake.instant-withdraw")

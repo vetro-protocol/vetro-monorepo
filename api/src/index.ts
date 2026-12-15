@@ -43,6 +43,10 @@ import {
   validateQueryParams,
   validateStakingVaultAddress,
 } from "./param-validators.ts";
+import {
+  getRevenueHistory,
+  validPeriods as revenueHistoryValidPeriods,
+} from "./revenue-history.ts";
 import { securityHeaders } from "./security-headers.ts";
 import { getShareValueHistory } from "./share-value-history.ts";
 import { getAcceptance, saveAcceptance } from "./terms-acceptance-store.ts";
@@ -262,6 +266,31 @@ app.get(
       throw withCause({
         cause: error,
         message: `Failed to get TVL history: ${error.message}`,
+      });
+    }
+  },
+);
+
+app.get(
+  "/analytics/revenue-history/:gatewayAddress/:period",
+  validateGatewayAddress,
+  validateParam("period", revenueHistoryValidPeriods),
+  cache({
+    cacheControl: "max-age=300",
+    cacheName: "vetro-api",
+  }),
+  async function (c) {
+    try {
+      const data = await getRevenueHistory({
+        gatewayAddress: c.get("gatewayAddress"),
+        period: c.req.param("period"),
+        subgraph: getVetroAppSubgraph(c.env),
+      });
+      return c.json(data);
+    } catch (error) {
+      throw withCause({
+        cause: error,
+        message: `Failed to get revenue history: ${error.message}`,
       });
     }
   },

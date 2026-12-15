@@ -1,7 +1,15 @@
 import { useQueries } from "@tanstack/react-query";
 import { SegmentedControl } from "components/base/segmentedControl";
-import { ChartPlaceholder } from "components/chartPlaceholders";
+import {
+  BarChartSkeleton,
+  ChartPlaceholder,
+} from "components/chartPlaceholders";
 import { ClockRevertedIcon } from "components/icons/clockRevertedIcon";
+import {
+  StackedBarTooltipLabel,
+  tooltipFlyoutHeight,
+  tooltipFlyoutWidth,
+} from "components/stackedBarTooltipLabel";
 import { useAnalyticsTvl } from "hooks/useAnalyticsTvl";
 import { useElementWidth } from "hooks/useElementWidth";
 import { useEthereumClient } from "hooks/useEthereumClient";
@@ -26,6 +34,7 @@ import {
 import {
   chartHeight,
   chartPadding,
+  getBarDomainPadding,
   tooltipProps,
   xAxisStyle,
   yAxisStyle,
@@ -36,88 +45,12 @@ import {
   VictoryAxis,
   VictoryBar,
   VictoryChart,
-  VictoryLabel,
   VictoryStack,
   VictoryTooltip,
   VictoryVoronoiContainer,
 } from "victory";
 
 type Series = ReturnType<typeof toTvlHistorySeries>;
-
-const tooltipFlyoutWidth = 150;
-const tooltipSwatchSize = 8;
-const tooltipFontSize = 11;
-const tooltipLineHeight = 1.6;
-const tooltipLineSpacing = tooltipFontSize * tooltipLineHeight;
-const tooltipFlyoutHeight = (lines: number) =>
-  (lines + 2) * tooltipLineSpacing + 16;
-const tooltipTextDx = -tooltipFlyoutWidth / 2 + 12 + tooltipSwatchSize + 6;
-
-const minBarDomainPadding = 12;
-
-const loadingBarHeights = [46, 62, 54, 70, 58, 74, 64, 80, 68, 86, 76, 92];
-
-function TvlTooltipLabel(props: {
-  activePoints?: { style?: { data?: { fill?: string } }; y: number }[];
-  datum?: { x?: number };
-  text?: string[] | string;
-  x?: number;
-  y?: number;
-}) {
-  const { i18n, t } = useTranslation();
-  const { activePoints = [], datum, text, x = 0, y = 0 } = props;
-  const lines = Array.isArray(text) ? text : [text ?? ""];
-  const swatchX = x - tooltipFlyoutWidth / 2 + 12;
-  const firstRowY = y - ((lines.length + 1) / 2) * tooltipLineSpacing;
-  const total = activePoints.reduce((sum, point) => sum + point.y, 0);
-
-  return (
-    <g>
-      <text
-        dominantBaseline="middle"
-        style={{
-          fill: xAxisStyle.tickLabels.fill,
-          fontSize: tooltipFontSize,
-        }}
-        textAnchor="start"
-        x={swatchX}
-        y={firstRowY}
-      >
-        {datum?.x === undefined
-          ? ""
-          : formatDate(datum.x / 1000, i18n.language, "UTC")}
-      </text>
-      {lines.map((_, index) => (
-        <rect
-          fill={activePoints[index]?.style?.data?.fill}
-          height={tooltipSwatchSize}
-          key={index}
-          rx={2}
-          width={tooltipSwatchSize}
-          x={swatchX}
-          y={
-            firstRowY + (index + 1) * tooltipLineSpacing - tooltipSwatchSize / 2
-          }
-        />
-      ))}
-      <VictoryLabel
-        {...props}
-        dx={tooltipTextDx}
-        lineHeight={tooltipLineHeight}
-        textAnchor="start"
-      />
-      <text
-        dominantBaseline="middle"
-        style={{ fontSize: tooltipFontSize, fontWeight: 600 }}
-        textAnchor="start"
-        x={swatchX}
-        y={firstRowY + (lines.length + 1) * tooltipLineSpacing}
-      >
-        {`${t("common.charts.total-label")}  ${formatUsd(total)}`}
-      </text>
-    </g>
-  );
-}
 
 function TvlHistoryChart({
   chartWidth,
@@ -127,8 +60,6 @@ function TvlHistoryChart({
   series: Series;
 }) {
   const { i18n } = useTranslation();
-  const plotWidth = chartWidth - chartPadding.left - chartPadding.right;
-  const halfBarWidth = plotWidth / (4 * ((series[0]?.data.length ?? 0) + 2));
 
   return (
     <VictoryChart
@@ -139,7 +70,13 @@ function TvlHistoryChart({
               {...tooltipProps}
               flyoutHeight={tooltipFlyoutHeight(series.length)}
               flyoutWidth={tooltipFlyoutWidth}
-              labelComponent={<TvlTooltipLabel />}
+              labelComponent={
+                <StackedBarTooltipLabel
+                  formatTitle={(x) =>
+                    formatDate(x / 1000, i18n.language, "UTC")
+                  }
+                />
+              }
             />
           }
           labels={({ datum }: { datum: { childName: string; y: number } }) =>
@@ -149,7 +86,10 @@ function TvlHistoryChart({
         />
       }
       domainPadding={{
-        x: Math.max(minBarDomainPadding, Math.ceil(halfBarWidth)),
+        x: getBarDomainPadding({
+          barCount: series[0]?.data.length ?? 0,
+          chartWidth,
+        }),
       }}
       height={chartHeight}
       padding={chartPadding}
@@ -290,19 +230,7 @@ export function TvlHistoryCard({
         }
         onReload={reloadChart}
         period={period}
-        skeleton={
-          <div className="flex h-full items-end gap-[2%]">
-            {loadingBarHeights.map((height) => (
-              <div
-                className="flex-1"
-                key={height}
-                style={{ height: `${height}%` }}
-              >
-                <Skeleton height="100%" />
-              </div>
-            ))}
-          </div>
-        }
+        skeleton={<BarChartSkeleton />}
       />
     );
   };

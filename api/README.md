@@ -181,6 +181,34 @@ Returns `400` for malformed parameters, `404` for an unknown gateway, and
 ]
 ```
 
+### `GET /analytics/revenue-history/:gatewayAddress/:period`
+
+Known gateway address and valid `period` (`3m`, `6m` or `1y`). Returns the
+weekly protocol revenue of the gateway. Amounts are strings in the pegged
+token's smallest unit. Weeks start on Monday 00:00 UTC, and `timestamp` is milliseconds. The last week is the current, partial week. `total` is the revenue of all the history, whatever
+the period. Returns `400` for malformed parameters, `404` for an unknown gateway, and `502` if the subgraph request fails.
+
+```jsonc
+{
+  "total": {
+    "mintFees": "0",
+    "redeemFees": "1250430000000000000000",
+    "strategyLosses": "312000000000000000000",
+    "strategyProfit": "48210550000000000000000",
+  },
+  "weeks": [
+    {
+      "mintFees": "0",
+      "redeemFees": "84000000000000000000",
+      "strategyLosses": "0",
+      "strategyProfit": "3120440000000000000000",
+      "timestamp": 1789344000000,
+    },
+    // ...one record per week...
+  ],
+}
+```
+
 ### `GET /borrow/:marketId/apr-history/:period`
 
 Known Morpho market id and valid `period`. `apr` is a decimal ratio, and
