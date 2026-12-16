@@ -224,6 +224,10 @@ export function BridgeForm() {
         setFlowStatus("send-error");
       });
     },
+    onError() {
+      onFailed();
+      setFlowStatus("send-error");
+    },
     sourceChainId: fromToken.chainId,
     sourceTokenAddress: fromToken.address,
   });

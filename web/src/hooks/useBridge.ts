@@ -17,6 +17,7 @@ export const useBridge = function ({
   destinationChainId,
   oftAddress,
   onEmitter,
+  onError,
   sourceChainId,
   sourceTokenAddress,
 }: {
@@ -25,6 +26,7 @@ export const useBridge = function ({
   destinationChainId: Chain["id"];
   oftAddress: Address;
   onEmitter?: (emitter: EventEmitter<SendEvents>) => void;
+  onError?: VoidFunction;
   sourceChainId: Chain["id"];
   sourceTokenAddress: Address;
 }) {
@@ -100,6 +102,7 @@ export const useBridge = function ({
 
       return promise;
     },
+    onError,
     onSettled() {
       queryClient.invalidateQueries({
         queryKey: allowanceKey,
