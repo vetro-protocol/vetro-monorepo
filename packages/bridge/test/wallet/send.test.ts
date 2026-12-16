@@ -49,6 +49,7 @@ const mockWalletClient = {
 const validParameters = {
   amount: BigInt(1000),
   destinationChainId: hemi.id,
+  minAmount: BigInt(990),
   oftAddress: "0x1234567890123456789012345678901234567890" as Address,
   recipient: "0x2222222222222222222222222222222222222222" as Address,
 };
@@ -222,6 +223,22 @@ describe("send", function () {
     expect(onSendFailedValidation).toHaveBeenCalledExactlyOnceWith(
       "Amount must be greater than 0",
     );
+  });
+
+  it("should emit 'send-failed-validation' if minAmount is missing", async function () {
+    const { minAmount, ...parameters } = validParameters;
+    // @ts-expect-error - Testing invalid input
+    const { emitter, promise } = send(mockWalletClient, parameters);
+
+    const onSendFailedValidation = vi.fn();
+    emitter.on("send-failed-validation", onSendFailedValidation);
+
+    await promise;
+
+    expect(onSendFailedValidation).toHaveBeenCalledExactlyOnceWith(
+      "Min amount must be a bigint",
+    );
+    expect(readContract).not.toHaveBeenCalled();
   });
 
   it("should emit 'send-failed-validation' if minAmount is greater than amount", async function () {
@@ -538,57 +555,50 @@ describe("send", function () {
     expect(onSettled).toHaveBeenCalledOnce();
   });
 
-  it.each([undefined, 990n])(
-    "should use the same send parameters for quoting, sending and encoding with minAmount %s",
-    async function (minAmount) {
-      mockReadContractFor({ approvalRequired: false });
-      vi.mocked(simulateContract).mockResolvedValue({ request: {} } as never);
-      vi.mocked(writeContract).mockResolvedValue(zeroHash);
-      vi.mocked(waitForTransactionReceipt).mockResolvedValue({
-        status: "success",
-      } as TransactionReceipt);
+  it("should use the same send parameters for quoting, sending and encoding", async function () {
+    mockReadContractFor({ approvalRequired: false });
+    vi.mocked(simulateContract).mockResolvedValue({ request: {} } as never);
+    vi.mocked(writeContract).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockResolvedValue({
+      status: "success",
+    } as TransactionReceipt);
 
-      const { promise } = send(mockWalletClient, {
-        ...validParameters,
-        minAmount,
-      });
-      await promise;
+    const { promise } = send(mockWalletClient, validParameters);
+    await promise;
 
-      const sendParam = {
-        amountLD: validParameters.amount,
-        composeMsg: "0x",
-        dstEid: 30329,
-        extraOptions: "0x",
-        minAmountLD: minAmount ?? validParameters.amount,
-        oftCmd: "0x",
-        to: padHex(validParameters.recipient, { size: 32 }),
-      };
-      expect(readContract).toHaveBeenCalledWith(
-        mockWalletClient,
-        expect.objectContaining({
-          args: [sendParam, false],
-          functionName: "quoteSend",
-        }),
-      );
-      expect(simulateContract).toHaveBeenCalledWith(
-        mockWalletClient,
-        expect.objectContaining({
-          args: [sendParam, fee, account],
-          value: fee.nativeFee,
-        }),
-      );
-      const data = encodeSend({
-        ...validParameters,
-        fee,
-        minAmount,
-        refundAddress: account,
-      });
-      expect(decodeFunctionData({ abi: oftAbi, data })).toEqual({
+    const sendParam = {
+      amountLD: validParameters.amount,
+      composeMsg: "0x",
+      dstEid: 30329,
+      extraOptions: "0x",
+      minAmountLD: validParameters.minAmount,
+      oftCmd: "0x",
+      to: padHex(validParameters.recipient, { size: 32 }),
+    };
+    expect(readContract).toHaveBeenCalledWith(
+      mockWalletClient,
+      expect.objectContaining({
+        args: [sendParam, false],
+        functionName: "quoteSend",
+      }),
+    );
+    expect(simulateContract).toHaveBeenCalledWith(
+      mockWalletClient,
+      expect.objectContaining({
         args: [sendParam, fee, account],
-        functionName: "send",
-      });
-    },
-  );
+        value: fee.nativeFee,
+      }),
+    );
+    const data = encodeSend({
+      ...validParameters,
+      fee,
+      refundAddress: account,
+    });
+    expect(decodeFunctionData({ abi: oftAbi, data })).toEqual({
+      args: [sendParam, fee, account],
+      functionName: "send",
+    });
+  });
 
   it("should use walletClient.account.address as refundAddress", async function () {
     mockReadContractFor({ approvalRequired: false });

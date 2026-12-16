@@ -39,7 +39,7 @@ const canSend = function ({
   approveAmount: bigint;
   client: WalletClient;
   destinationChainId: number;
-  minAmount?: bigint;
+  minAmount: bigint;
   oftAddress: Address;
   recipient: Address;
 }): {
@@ -67,19 +67,17 @@ const canSend = function ({
   if (amount <= 0n) {
     return { canSend: false, reason: "Amount must be greater than 0" };
   }
-  if (minAmount !== undefined) {
-    if (typeof minAmount !== "bigint") {
-      return { canSend: false, reason: "Min amount must be a bigint" };
-    }
-    if (minAmount <= 0n) {
-      return { canSend: false, reason: "Min amount must be greater than 0" };
-    }
-    if (minAmount > amount) {
-      return {
-        canSend: false,
-        reason: "Min amount must be less than or equal to amount",
-      };
-    }
+  if (typeof minAmount !== "bigint") {
+    return { canSend: false, reason: "Min amount must be a bigint" };
+  }
+  if (minAmount <= 0n) {
+    return { canSend: false, reason: "Min amount must be greater than 0" };
+  }
+  if (minAmount > amount) {
+    return {
+      canSend: false,
+      reason: "Min amount must be less than or equal to amount",
+    };
   }
   if (typeof approveAmount !== "bigint") {
     return { canSend: false, reason: "Approve amount must be a bigint" };
@@ -105,10 +103,9 @@ const canSend = function ({
 
 const runSend = (walletClient: WalletClient, params: SendParams) =>
   async function (emitter: EventEmitter<SendEvents>) {
-    const { amount, destinationChainId, oftAddress, recipient } =
+    const { amount, destinationChainId, minAmount, oftAddress, recipient } =
       params ?? ({} as SendParams);
     const approveAmount = params?.approveAmount ?? amount;
-    const minAmount = params?.minAmount ?? amount;
 
     try {
       const { canSend: canSendFlag, reason } = canSend({
@@ -116,7 +113,7 @@ const runSend = (walletClient: WalletClient, params: SendParams) =>
         approveAmount,
         client: walletClient,
         destinationChainId,
-        minAmount: params?.minAmount,
+        minAmount,
         oftAddress,
         recipient,
       });
@@ -316,7 +313,7 @@ export type EncodeSendParams = {
   amount: bigint;
   destinationChainId: number;
   fee: MessagingFee;
-  minAmount?: bigint;
+  minAmount: bigint;
   recipient: Address;
   refundAddress: Address;
 };

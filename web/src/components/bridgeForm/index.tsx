@@ -13,18 +13,21 @@ import { useActivityTracking } from "hooks/useActivityTracking";
 import { useBridge } from "hooks/useBridge";
 import { useBridgeLayerZeroFee } from "hooks/useBridgeLayerZeroFee";
 import { useBridgeNetworkFee } from "hooks/useBridgeNetworkFee";
+import { useQuoteOft } from "hooks/useQuoteOft";
 import { useTotalBridgeSendFees } from "hooks/useTotalBridgeSendFees";
 import { getChainById } from "networks";
 import { type FormEvent, useReducer, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BridgeableToken } from "types";
-import { pickCounterpartToken } from "utils/bridge";
+import {
+  getBridgeInputError,
+  getFeeQuoteAmount,
+  pickCounterpartToken,
+} from "utils/bridge";
 import { knownBridgeableTokens } from "utils/bridgeableTokens";
 import { formatFiatNumberRoundDown } from "utils/format";
-import { getInputError } from "utils/inputError";
 import { getNativeToken } from "utils/nativeToken";
-import { parseTokenUnits, removeOftDust } from "utils/token";
-import { formatUnits } from "viem";
+import { formatAmount, parseTokenUnits } from "utils/token";
 import { useAccount } from "wagmi";
 
 import { BridgeFees } from "./bridgeFees";
@@ -47,27 +50,6 @@ function getInitialState(tokens: BridgeableToken[]) {
   };
 }
 
-function getBridgeInputError({
-  amountBigInt,
-  fromTokenBalance,
-  nativeBalance,
-  parsedAmount,
-}: {
-  amountBigInt: bigint;
-  fromTokenBalance: bigint | undefined;
-  nativeBalance: bigint | undefined;
-  parsedAmount: bigint;
-}) {
-  if (parsedAmount > 0n && amountBigInt === 0n) {
-    return "amount-too-small-to-bridge" as const;
-  }
-  return getInputError({
-    amount: amountBigInt,
-    nativeBalance,
-    tokenBalance: fromTokenBalance,
-  });
-}
-
 export function BridgeForm() {
   const { t } = useTranslation();
   const { address: account } = useAccount();
@@ -84,15 +66,32 @@ export function BridgeForm() {
   const [showToast, setShowToast] = useState(false);
 
   const debouncedInputValue = useDebounce(fromInputValue);
-  const parsedAmount = parseTokenUnits(debouncedInputValue, fromToken);
-  const amountBigInt = removeOftDust({
-    amount: parsedAmount,
-    token: fromToken,
-  });
-  const toAmountDisplay = formatUnits(amountBigInt, fromToken.decimals);
+  const amountBigInt = parseTokenUnits(debouncedInputValue, fromToken);
 
   const oftAddress = fromToken.oftAdapterAddress ?? fromToken.address;
+
+  const {
+    data: oftQuote,
+    isError: isOftQuoteError,
+    status: oftQuoteStatus,
+  } = useQuoteOft({
+    amount: amountBigInt,
+    destinationChainId: toToken.chainId,
+    oftAddress,
+    sourceChainId: fromToken.chainId,
+  });
+  const amountReceived = oftQuote?.amountReceived;
+
+  const toAmountDisplay = formatAmount({
+    amount: amountReceived,
+    decimals: fromToken.decimals,
+    isError: isOftQuoteError,
+  });
   const approveAmount = approve10x ? amountBigInt * 10n : undefined;
+  const feeQuoteAmount = getFeeQuoteAmount({
+    amount: amountBigInt,
+    amountReceived,
+  });
 
   const { data: fromTokenBalance } = useTokenBalance({
     address: fromToken.address,
@@ -109,7 +108,7 @@ export function BridgeForm() {
 
   const { data: nativeFeeUsd, isError: isLayerZeroFeeError } =
     useBridgeLayerZeroFee({
-      amount: amountBigInt,
+      amount: feeQuoteAmount,
       destinationChainId: toToken.chainId,
       oftAddress,
       sourceChainId: fromToken.chainId,
@@ -117,7 +116,7 @@ export function BridgeForm() {
 
   const { data: networkFeeUsd, isError: isNetworkFeeError } =
     useBridgeNetworkFee({
-      amount: amountBigInt,
+      amount: feeQuoteAmount,
       approveAmount,
       destinationChainId: toToken.chainId,
       sourceToken: fromToken,
@@ -125,7 +124,7 @@ export function BridgeForm() {
 
   const { data: totalFeeUsd, isError: isTotalFeeError } =
     useTotalBridgeSendFees({
-      amount: amountBigInt,
+      amount: feeQuoteAmount,
       approveAmount,
       destinationChainId: toToken.chainId,
       sourceToken: fromToken,
@@ -146,15 +145,18 @@ export function BridgeForm() {
     isError: isTotalFeeError,
   };
 
-  const balancesLoaded =
-    nativeBalance !== undefined && fromTokenBalance !== undefined;
-  const dataReady = balancesLoaded && needsApproval !== undefined;
+  const balancesLoaded = [fromTokenBalance, nativeBalance].every(
+    (value) => value !== undefined,
+  );
+  const dataReady =
+    balancesLoaded &&
+    [needsApproval, oftQuote].every((value) => value !== undefined);
 
   const inputError = getBridgeInputError({
-    amountBigInt,
+    amount: amountBigInt,
+    amountReceived,
     fromTokenBalance,
     nativeBalance,
-    parsedAmount,
   });
 
   const fromChain = getChainById(fromToken.chainId);
@@ -267,16 +269,19 @@ export function BridgeForm() {
   }
 
   function handleRetry() {
+    if (!bridgeMutation.variables) {
+      return;
+    }
     setFlowStatus(startedWithApproval ? "approving" : "send-ready");
-    bridgeMutation.mutate();
+    bridgeMutation.mutate(bridgeMutation.variables);
   }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!inputError && account && dataReady) {
+    if (!inputError && account && dataReady && oftQuote) {
       setStartedWithApproval(!!needsApproval);
       setFlowStatus(needsApproval ? "approving" : "send-ready");
-      bridgeMutation.mutate();
+      bridgeMutation.mutate(oftQuote);
       setIsDrawerOpen(true);
     }
   }
@@ -317,8 +322,9 @@ export function BridgeForm() {
             fiatValue={
               <BridgeTokenFiatValue
                 customFormatter={formatFiatNumberRoundDown}
+                queryStatus={oftQuoteStatus}
                 token={toToken}
-                value={amountBigInt}
+                value={amountReceived}
               />
             }
             label={t("pages.bridge.form.you-will-receive")}
@@ -342,7 +348,7 @@ export function BridgeForm() {
           isPreviewError={isTotalFeeError}
         />
       </Form>
-      <FormSection show={amountBigInt !== 0n}>
+      <FormSection show={amountBigInt !== 0n && amountReceived !== 0n}>
         <FormSectionItem>
           <ApproveSection
             active={approve10x}

@@ -7,7 +7,6 @@ export type TokenWithGateway = Token & { gatewayAddress: Address };
 
 export type BridgeableToken = Token & {
   oftAdapterAddress?: Address;
-  sharedDecimals: number;
 };
 
 // Raw response shape from GET /analytics/treasury.

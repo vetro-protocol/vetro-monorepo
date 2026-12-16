@@ -21,6 +21,52 @@ export const oftAbi = [
         name: "sendParam",
         type: "tuple",
       },
+    ],
+    name: "quoteOFT",
+    outputs: [
+      {
+        components: [
+          { name: "minAmountLD", type: "uint256" },
+          { name: "maxAmountLD", type: "uint256" },
+        ],
+        name: "oftLimit",
+        type: "tuple",
+      },
+      {
+        components: [
+          { name: "feeAmountLD", type: "int256" },
+          { name: "description", type: "string" },
+        ],
+        name: "oftFeeDetails",
+        type: "tuple[]",
+      },
+      {
+        components: [
+          { name: "amountSentLD", type: "uint256" },
+          { name: "amountReceivedLD", type: "uint256" },
+        ],
+        name: "oftReceipt",
+        type: "tuple",
+      },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        components: [
+          { name: "dstEid", type: "uint32" },
+          { name: "to", type: "bytes32" },
+          { name: "amountLD", type: "uint256" },
+          { name: "minAmountLD", type: "uint256" },
+          { name: "extraOptions", type: "bytes" },
+          { name: "composeMsg", type: "bytes" },
+          { name: "oftCmd", type: "bytes" },
+        ],
+        name: "sendParam",
+        type: "tuple",
+      },
       { name: "payInLzToken", type: "bool" },
     ],
     name: "quoteSend",

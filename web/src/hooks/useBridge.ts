@@ -47,7 +47,13 @@ export const useBridge = function ({
   );
 
   return useMutation({
-    async mutationFn() {
+    async mutationFn({
+      amountReceived,
+      amountSent,
+    }: {
+      amountReceived: bigint;
+      amountSent: bigint;
+    }) {
       if (!account) {
         throw new Error("No account connected");
       }
@@ -61,6 +67,7 @@ export const useBridge = function ({
         amount,
         approveAmount,
         destinationChainId,
+        minAmount: amountReceived,
         oftAddress,
         recipient: account,
       });
@@ -83,7 +90,7 @@ export const useBridge = function ({
 
         // optimistically deduct the bridged amount from the source balance
         queryClient.setQueryData(sourceBalanceKey, (old: bigint | undefined) =>
-          old === undefined ? old : old - amount,
+          old === undefined ? old : old - amountSent,
         );
       });
 
