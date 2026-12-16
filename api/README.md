@@ -648,6 +648,7 @@ configured values, not application defaults.
 | `ORIGINS`                     | Comma-separated allowed origins, supporting `*` globs; all requests return `500` if unset. Local: `http://localhost:3000,http://localhost:5173`. |
 | `PORTAL_API_URL`              | Portal API base URL; Portal-backed price reads cannot resolve if unset. Local: `http://localhost:3006`.                                          |
 | `SENTRY_DSN`                  | Sentry DSN; reporting is disabled if unset.                                                                                                      |
+| `SENTRY_RELEASE`              | Sentry release identifier; set at deploy time to match uploaded source maps.                                                                     |
 | `SUBGRAPH_API_KEY`            | The Graph gateway API key (secret); required for gateway subgraph access.                                                                        |
 | `TURNSTILE_ALLOWED_HOSTNAMES` | Comma-separated allowed hostnames; hostname checking is skipped if unset.                                                                        |
 | `TURNSTILE_SECRET_KEY`        | Turnstile secret key; contact verification is skipped if unset.                                                                                  |
@@ -682,5 +683,11 @@ Apply D1 migrations and deploy from `api/`:
 pnpm wrangler d1 migrations apply DB --env staging --remote
 pnpm wrangler d1 migrations apply DB --env production --remote
 pnpm wrangler deploy --env staging
-pnpm wrangler deploy --env production
+RELEASE=$(pnpm sentry-cli releases propose-version)
+pnpm wrangler deploy --env production --outdir dist --var SENTRY_RELEASE:$RELEASE
+pnpm sentry-cli sourcemaps upload --release=$RELEASE dist
 ```
+
+Source map upload requires `SENTRY_AUTH_TOKEN`, `SENTRY_ORG=hemi-labs`,
+and `SENTRY_PROJECT=vetro-api`. Set these alongside the deployment
+credentials used by Workers Builds.
