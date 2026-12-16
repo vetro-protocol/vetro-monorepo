@@ -9,10 +9,7 @@ const httpUrlPattern = /^https?:\/\/\S+$/;
  * several joined by "+". Entries that are not http(s) URLs are dropped; if none
  * are left, the chain is returned untouched.
  */
-export const updateRpcUrls = function (
-  chain: Chain,
-  rpcUrlEnv?: string,
-): Chain {
+export function updateRpcUrls(chain: Chain, rpcUrlEnv?: string): Chain {
   if (typeof rpcUrlEnv !== "string") {
     return chain;
   }
@@ -28,4 +25,4 @@ export const updateRpcUrls = function (
     });
   }
   return chain;
-};
+}

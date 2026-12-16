@@ -20,11 +20,7 @@ const findUnreachable = function ({
   return Object.keys(steps).find((stepId) => !reached.has(stepId));
 };
 
-export const defineFlow = function <
-  Input,
-  Results,
-  const Type extends string,
->(config: {
+export function defineFlow<Input, Results, const Type extends string>(config: {
   initial: NoInfer<keyof Results & string>;
   lostAfterMs?: number;
   maxVisits?: number;
@@ -73,4 +69,4 @@ export const defineFlow = function <
     lostAfterMs: config.lostAfterMs ?? defaultLostAfterMs,
     maxVisits,
   };
-};
+}

@@ -22,11 +22,7 @@ export type DepositParams = {
   receiver: Address;
 };
 
-export const validateDeposit = function ({
-  address,
-  assets,
-  receiver,
-}: DepositParams) {
+export function validateDeposit({ address, assets, receiver }: DepositParams) {
   if (!isAddressValid(address)) {
     return "Invalid StakingVault address";
   }
@@ -43,9 +39,9 @@ export const validateDeposit = function ({
     return "Assets must be greater than 0";
   }
   return undefined;
-};
+}
 
-export const deposit = async function (client: Client, params: DepositParams) {
+export async function deposit(client: Client, params: DepositParams) {
   if (!client.account) {
     throw new Error("Client must have an account");
   }
@@ -65,7 +61,7 @@ export const deposit = async function (client: Client, params: DepositParams) {
     chain: client.chain,
     functionName: "deposit",
   });
-};
+}
 
 export type LegacyDepositParams = {
   approveAmount?: bigint;

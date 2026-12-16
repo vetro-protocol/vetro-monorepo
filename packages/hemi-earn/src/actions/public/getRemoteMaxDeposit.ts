@@ -6,7 +6,7 @@ import { readRemoteMaxDeposit } from "../internal/readRemoteMaxDeposit.ts";
 
 import { getAssetData } from "./getAssetData.ts";
 
-export const getRemoteMaxDeposit = async function (
+export async function getRemoteMaxDeposit(
   client: Client,
   {
     address = hemiEarnRouterAddress,
@@ -38,4 +38,4 @@ export const getRemoteMaxDeposit = async function (
   }
 
   return readRemoteMaxDeposit({ ethereumClient, remoteAsset, remoteShare });
-};
+}

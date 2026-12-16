@@ -16,7 +16,7 @@ The `web/` app exposes the Swap, Earn, Borrow, Bridge, Liquidity, and Analytics 
 ### JavaScript/TypeScript
 
 - **Alphabetical sorting**: Sort named import members alphabetically
-- **Function declarations**: Use full function expressions, not arrow functions. Exception: single-expression arrow functions with implicit returns are allowed (e.g., `const foo = () => 0;` or `array.filter(element => element > 45)`)
+- **Function declarations**: Use `function` syntax, not arrow functions. Exception: single-expression arrow functions with implicit returns are allowed (e.g., `const foo = () => 0;` or `array.filter(element => element > 45)`)
 - **Variable naming**: Use camelCase for variables
 - **Function parameters**: Use an object for functions requiring 3+ parameters. Exception: facade/adapter functions may maintain their original signature
 - **Comparing addresses**: When comparing `Address` values (the type from `viem`), prefer `isAddressEqual` imported from `viem` over direct equality checks
@@ -59,6 +59,7 @@ The `web/` app exposes the Swap, Earn, Borrow, Bridge, Liquidity, and Analytics 
 
 ### Packages (`packages/`)
 
+- **Export functions**: Export functions as declarations (`export function x()`); lint enforces it.
 - **Contract address param**: Name the target contract's param `address` in new actions, as viem does. Some older actions use `vaultAddress`/`gatewayAddress`/`oftAddress`; don't copy those names.
 - **Write actions**: Send one transaction and return the hash. When the contract has on-chain flags, a separate `check*` action reads them and returns the reason, or `undefined`.
   - Exception, in migration to `@vetro-protocol/tx-flow`: the write actions of all packages other than `gateway`, and other than `deposit` in `earn`, still return `{ emitter, promise }` via `to-promise-event`. Don't add new actions in that form.
