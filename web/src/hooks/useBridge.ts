@@ -4,10 +4,10 @@ import { tokenBalanceQueryKey } from "@hemilabs/react-hooks/useTokenBalance";
 import { useUpdateNativeBalanceAfterReceipt } from "@hemilabs/react-hooks/useUpdateNativeBalanceAfterReceipt";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { SendEvents } from "@vetro-protocol/bridge";
-import { send } from "@vetro-protocol/bridge/actions";
+import { quoteOft, send } from "@vetro-protocol/bridge/actions";
 import type { EventEmitter } from "events";
 import type { Address, Chain } from "viem";
-import { useAccount, useWalletClient } from "wagmi";
+import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 
 import { previewBridgeQueryKey } from "./usePreviewBridge";
 
@@ -29,6 +29,7 @@ export const useBridge = function ({
   sourceTokenAddress: Address;
 }) {
   const { address: account } = useAccount();
+  const publicClient = usePublicClient({ chainId: sourceChainId });
   const { data: walletClient } = useWalletClient({ chainId: sourceChainId });
   const ensureConnectedTo = useEnsureConnectedTo();
   const queryClient = useQueryClient();
@@ -47,21 +48,24 @@ export const useBridge = function ({
   );
 
   return useMutation({
-    async mutationFn({
-      amountReceived,
-      amountSent,
-    }: {
-      amountReceived: bigint;
-      amountSent: bigint;
-    }) {
+    async mutationFn() {
       if (!account) {
         throw new Error("No account connected");
       }
       if (!walletClient) {
         throw new Error("Wallet client is not ready");
       }
+      if (!publicClient) {
+        throw new Error("Public client is not ready");
+      }
 
       await ensureConnectedTo(sourceChainId);
+
+      const { amountReceived, amountSent } = await quoteOft(publicClient, {
+        address: oftAddress,
+        amount,
+        destinationChainId,
+      });
 
       const { emitter, promise } = send(walletClient, {
         amount,

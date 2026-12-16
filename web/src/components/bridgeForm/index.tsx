@@ -269,19 +269,16 @@ export function BridgeForm() {
   }
 
   function handleRetry() {
-    if (!bridgeMutation.variables) {
-      return;
-    }
     setFlowStatus(startedWithApproval ? "approving" : "send-ready");
-    bridgeMutation.mutate(bridgeMutation.variables);
+    bridgeMutation.mutate();
   }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!inputError && account && dataReady && oftQuote) {
+    if (!inputError && account && dataReady) {
       setStartedWithApproval(!!needsApproval);
       setFlowStatus(needsApproval ? "approving" : "send-ready");
-      bridgeMutation.mutate(oftQuote);
+      bridgeMutation.mutate();
       setIsDrawerOpen(true);
     }
   }
