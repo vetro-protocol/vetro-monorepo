@@ -176,6 +176,13 @@ export function BridgeForm() {
       })}`,
     });
 
+  function failCurrentStep() {
+    onFailed();
+    setFlowStatus((status) =>
+      status === "approving" ? "approve-error" : "send-error",
+    );
+  }
+
   const bridgeMutation = useBridge({
     amount: amountBigInt,
     approveAmount,
@@ -219,15 +226,9 @@ export function BridgeForm() {
         onFailed();
         setFlowStatus("send-error");
       });
-      emitter.on("unexpected-error", function () {
-        onFailed();
-        setFlowStatus("send-error");
-      });
+      emitter.on("unexpected-error", failCurrentStep);
     },
-    onError() {
-      onFailed();
-      setFlowStatus("send-error");
-    },
+    onError: failCurrentStep,
     sourceChainId: fromToken.chainId,
     sourceTokenAddress: fromToken.address,
   });
