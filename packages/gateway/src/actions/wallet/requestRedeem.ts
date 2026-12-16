@@ -16,7 +16,7 @@ export type RequestRedeemParams = {
   peggedTokenAmount: bigint;
 };
 
-export const validateRequestRedeem = function ({
+export function validateRequestRedeem({
   address,
   peggedTokenAmount,
 }: RequestRedeemParams) {
@@ -33,9 +33,9 @@ export const validateRequestRedeem = function ({
     return "Amount must be greater than 0";
   }
   return undefined;
-};
+}
 
-export const checkRequestRedeem = async function (
+export async function checkRequestRedeem(
   client: Client,
   params: RequestRedeemParams,
 ) {
@@ -47,9 +47,9 @@ export const checkRequestRedeem = async function (
     address: params.address,
   });
   return delayEnabled ? undefined : "Withdrawal delay is not enabled";
-};
+}
 
-export const requestRedeem = async function (
+export async function requestRedeem(
   client: Client,
   params: RequestRedeemParams,
 ) {
@@ -71,7 +71,7 @@ export const requestRedeem = async function (
     chain: client.chain,
     functionName: "requestRedeem",
   });
-};
+}
 
 export const encodeRequestRedeem = ({
   peggedTokenAmount,

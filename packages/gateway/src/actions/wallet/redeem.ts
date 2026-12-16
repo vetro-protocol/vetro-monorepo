@@ -24,7 +24,7 @@ export type RedeemParams = {
   tokenOut: Address;
 };
 
-export const validateRedeem = function ({
+export function validateRedeem({
   address,
   minAmountOut,
   peggedTokenIn,
@@ -62,7 +62,7 @@ export const validateRedeem = function ({
     return "Minimum output cannot be negative";
   }
   return undefined;
-};
+}
 
 const checkRedeemPermission = async function (
   client: Client,
@@ -94,7 +94,7 @@ const checkRedeemPermission = async function (
     : undefined;
 };
 
-export const checkRedeem = async function (
+export async function checkRedeem(
   client: Client,
   { account, ...params }: RedeemParams & { account: Address },
 ) {
@@ -119,9 +119,9 @@ export const checkRedeem = async function (
     return "Not enough balance in treasury";
   }
   return permissionReason;
-};
+}
 
-export const redeem = async function (client: Client, params: RedeemParams) {
+export async function redeem(client: Client, params: RedeemParams) {
   if (!client.account) {
     throw new Error("Client must have an account");
   }
@@ -141,7 +141,7 @@ export const redeem = async function (client: Client, params: RedeemParams) {
     chain: client.chain,
     functionName: "redeem",
   });
-};
+}
 
 export const encodeRedeem = ({
   minAmountOut,

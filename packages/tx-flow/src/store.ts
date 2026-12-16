@@ -41,7 +41,7 @@ const isSettled = (snapshot: FlowSnapshot) =>
 
 // The running flows of this tab, and a saved copy of each one so that a reload
 // can resume it. The app decides when a flow leaves the store.
-export const createFlowStore = function <
+export function createFlowStore<
   const Definitions extends readonly { type: string }[],
 >({
   definitions,
@@ -277,4 +277,4 @@ export const createFlowStore = function <
       };
     },
   };
-};
+}

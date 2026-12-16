@@ -17,7 +17,7 @@ export const resolveTopUp = ({
 // Decodes the packed request message that the Agent stores in a failed request. Layout from
 // the Agent's CrossChainMessages.sol: type(1) | requestId(32) | caller(20) | operator(20) |
 // remoteShare or tokenOut(20) | amountOutMin(32) | isInstant(1, redeem only).
-export const decodeRequestMessage = function (message: Hex) {
+export function decodeRequestMessage(message: Hex) {
   const type = size(message) > 0 ? hexToNumber(slice(message, 0, 1)) : 0;
   const isDeposit = type === depositRequestType && size(message) >= 125;
   const isRedeem = type === redeemRequestType && size(message) >= 126;
@@ -41,11 +41,11 @@ export const decodeRequestMessage = function (message: Hex) {
     operator,
     tokenOut: token,
   } as const;
-};
+}
 
 // A smaller allowance than what the transaction pulls would revert on transfer, so
 // it is rejected rather than silently corrected — the caller has a bug to fix.
-export const resolveApprovalAmount = function ({
+export function resolveApprovalAmount({
   approvalAmount,
   required,
 }: {
@@ -58,4 +58,4 @@ export const resolveApprovalAmount = function ({
     );
   }
   return approvalAmount ?? required;
-};
+}

@@ -25,7 +25,7 @@ const withTimeout = <Value>(promise: Promise<Value>, ms: number) =>
     }),
   ]);
 
-export const createTransactionReader = function ({
+export function createTransactionReader({
   account,
   walletClient,
 }: {
@@ -42,4 +42,4 @@ export const createTransactionReader = function ({
         ? transaction
         : undefined,
     );
-};
+}

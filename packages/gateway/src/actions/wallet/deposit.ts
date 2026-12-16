@@ -23,7 +23,7 @@ export type DepositParams = {
   tokenIn: Address;
 };
 
-export const validateDeposit = function ({
+export function validateDeposit({
   address,
   amountIn,
   minPeggedTokenOut,
@@ -61,12 +61,9 @@ export const validateDeposit = function ({
     return "Minimum output cannot be negative";
   }
   return undefined;
-};
+}
 
-export const checkDeposit = async function (
-  client: Client,
-  params: DepositParams,
-) {
+export async function checkDeposit(client: Client, params: DepositParams) {
   const reason = validateDeposit(params);
   if (reason) {
     return reason;
@@ -88,9 +85,9 @@ export const checkDeposit = async function (
     return "Amount exceeds the maximum deposit for this token";
   }
   return peggedTokenOut > maxMint ? "Mint limit exceeded" : undefined;
-};
+}
 
-export const deposit = async function (client: Client, params: DepositParams) {
+export async function deposit(client: Client, params: DepositParams) {
   if (!client.account) {
     throw new Error("Client must have an account");
   }
@@ -110,7 +107,7 @@ export const deposit = async function (client: Client, params: DepositParams) {
     chain: client.chain,
     functionName: "deposit",
   });
-};
+}
 
 export const encodeDeposit = ({
   amountIn,

@@ -122,13 +122,13 @@ const doneStatuses: StepStatus[] = [
   "succeeded",
 ];
 
-export const currentVisit = function (snapshot: ActiveSnapshot) {
+export function currentVisit(snapshot: ActiveSnapshot) {
   const visit = snapshot.path.findLast((v) => v.key === snapshot.current);
   if (!visit) {
     throw new Error(`Flow has no visit "${snapshot.current}"`);
   }
   return visit;
-};
+}
 
 export const visitNumber = (key: string) => Number(key.split("#")[1]);
 
@@ -291,7 +291,7 @@ const checkCurrent = function ({
 // Throws when a snapshot is not one that the engine can make, for example a
 // saved snapshot that was changed. A function `next` is not called, so the
 // step after it is not checked.
-export const assertSnapshot = function ({
+export function assertSnapshot({
   definition,
   snapshot,
 }: {
@@ -320,7 +320,7 @@ export const assertSnapshot = function ({
   if (!last || (typeof next === "string" && next !== "done")) {
     throw invalid("a succeeded flow must end at a step with no next step");
   }
-};
+}
 
 const withState = <S extends ActiveSnapshot>({
   results,
@@ -730,7 +730,7 @@ const onPending = function (tools: Tools<"pending">) {
   }
 };
 
-export const reduce = function ({
+export function reduce({
   definition,
   event,
   snapshot,
@@ -789,4 +789,4 @@ export const reduce = function ({
     default:
       return snapshot;
   }
-};
+}

@@ -15,7 +15,7 @@ export type CancelRedeemRequestParams = {
   address: Address;
 };
 
-export const validateCancelRedeemRequest = function ({
+export function validateCancelRedeemRequest({
   address,
 }: CancelRedeemRequestParams) {
   if (!address || !isAddress(address)) {
@@ -25,9 +25,9 @@ export const validateCancelRedeemRequest = function ({
     return "Gateway address cannot be zero address";
   }
   return undefined;
-};
+}
 
-export const checkCancelRedeemRequest = async function (
+export async function checkCancelRedeemRequest(
   client: Client,
   { account, ...params }: CancelRedeemRequestParams & { account: Address },
 ) {
@@ -40,9 +40,9 @@ export const checkCancelRedeemRequest = async function (
     user: account,
   });
   return claimableAt === 0n ? "No active redeem request" : undefined;
-};
+}
 
-export const cancelRedeemRequest = async function (
+export async function cancelRedeemRequest(
   client: Client,
   params: CancelRedeemRequestParams,
 ) {
@@ -63,7 +63,7 @@ export const cancelRedeemRequest = async function (
     chain: client.chain,
     functionName: "cancelRedeemRequest",
   });
-};
+}
 
 export const encodeCancelRedeemRequest = () =>
   encodeFunctionData({

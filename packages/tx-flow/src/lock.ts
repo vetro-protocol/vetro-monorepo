@@ -7,7 +7,7 @@ type Locks = {
 };
 
 // Takes a Web Lock for a flow, so that only one tab runs it.
-export const lockFlow = function (name: string) {
+export function lockFlow(name: string) {
   const { locks } =
     (globalThis as { navigator?: { locks?: Locks } }).navigator ?? {};
   if (!locks) {
@@ -24,4 +24,4 @@ export const lockFlow = function (name: string) {
       })
       .catch(reject);
   }).catch(() => undefined);
-};
+}

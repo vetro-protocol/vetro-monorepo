@@ -133,10 +133,7 @@ const flowEvents: Partial<Record<FlowSnapshot["status"], Emitted>> = {
   waiting: ["flow-waiting"],
 };
 
-export const toEvents = function (
-  snapshot: FlowSnapshot,
-  change: Change,
-): Emitted[] {
+export function toEvents(snapshot: FlowSnapshot, change: Change): Emitted[] {
   if (change.kind === "flow") {
     const event = flowEvents[change.to];
     return event ? [event] : [];
@@ -164,4 +161,4 @@ export const toEvents = function (
     state,
     stepId: change.stepId,
   });
-};
+}
