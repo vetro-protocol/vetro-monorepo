@@ -19,13 +19,46 @@ describe("redactAddresses", function () {
     ).toBe("0x12345678[address][address]");
   });
 
-  it("redacts padding even when the previous word ends in zeros", function () {
+  it("preserves previous words that end in zeros", function () {
     const word = `${"a".repeat(62)}00`;
     expect(
       redactAddresses(
         `0x12345600${word}000000000000000000000000001234567890abcdef1234567890abcdef123456`,
       ),
-    ).toBe(`0x12345600${"a".repeat(62)}[address]`);
+    ).toBe(`0x12345600${word}[address]`);
+  });
+
+  it("redacts addresses before and after numeric arguments without leaking digits", function () {
+    const padded =
+      "0000000000000000000000001234567890abcdef1234567890abcdef12345600";
+    const number = `${"0".repeat(62)}10`;
+    expect(redactAddresses(`0x12345678${padded}${number}`)).toBe(
+      "0x12345678[address][address]",
+    );
+    expect(redactAddresses(`0x12345678${number}${padded}`)).toBe(
+      "0x12345678[address][address]",
+    );
+  });
+
+  it("preserves a selector ending in zeros", function () {
+    const padded = `0000000000000000000000001234567890abcdef1234567890abcdef12345678`;
+    expect(redactAddresses(`0x12345600${padded}`)).toBe("0x12345600[address]");
+  });
+
+  it("redacts addresses in a percent-encoded comma-separated list", function () {
+    expect(
+      redactAddresses(
+        "0x1234567890abcdef1234567890abcdef12345678%2C0xabcdefabcdefabcdefabcdefabcdefabcdefabcd",
+      ),
+    ).toBe("[address]%2C[address]");
+  });
+
+  it("redacts unaligned padded data", function () {
+    expect(
+      redactAddresses(
+        "0xabc0000000000000000000000001234567890abcdef1234567890abcdef12345678",
+      ),
+    ).toBe("0xabc[address]");
   });
 
   it("redacts selector-free data with consecutive padded addresses", function () {
@@ -40,7 +73,7 @@ describe("redactAddresses", function () {
       redactAddresses(
         `0x${"0".repeat(64)}${padding}${first}${padding}${second}`,
       ),
-    ).toBe("0x[address][address]");
+    ).toBe("0x[address][address][address]");
   });
 
   it("redacts padded addresses with leading zeros", function () {

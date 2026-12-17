@@ -945,31 +945,13 @@ export default Sentry.withSentry(
     },
     beforeSend(event) {
       if (event.request) {
-        if (event.request.url) {
-          event.request.url = redactAddresses(event.request.url);
-        }
         delete event.request.headers;
         delete event.request.query_string;
-      }
-      if (event.transaction) {
-        event.transaction = redactAddresses(event.transaction);
-      }
-      event.exception?.values?.forEach(function (exception) {
-        if (exception.value) {
-          exception.value = redactAddresses(exception.value);
-        }
-      });
-      if (event.tags) {
-        Object.entries(event.tags).forEach(function ([key, value]) {
-          if (typeof value === "string") {
-            event.tags![key] = redactAddresses(value);
-          }
-        });
       }
       if (event.contexts) {
         delete event.contexts.culture;
       }
-      return event;
+      return redactValues(event) as typeof event;
     },
     beforeSendLog(log) {
       log.message = redactAddresses(log.message);
