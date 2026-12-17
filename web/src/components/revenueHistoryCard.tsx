@@ -1,17 +1,19 @@
 import { SegmentedControl } from "components/base/segmentedControl";
+import { ChartContainer } from "components/chartContainer";
 import {
   BarChartSkeleton,
   ChartPlaceholder,
 } from "components/chartPlaceholders";
 import { ClockRevertedIcon } from "components/icons/clockRevertedIcon";
 import {
+  describeStackedBar,
   StackedBarTooltipLabel,
   tooltipFlyoutHeight,
 } from "components/stackedBarTooltipLabel";
 import { useElementWidth } from "hooks/useElementWidth";
 import { usePrices } from "hooks/usePrices";
 import { useRevenueHistory } from "hooks/useRevenueHistory";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 import type { TokenWithGateway } from "types";
@@ -45,7 +47,6 @@ import {
   VictoryChart,
   VictoryStack,
   VictoryTooltip,
-  VictoryVoronoiContainer,
 } from "victory";
 
 type Series = {
@@ -77,11 +78,17 @@ const tooltipFlyoutWidth = 210;
 function RevenueHistoryChart({
   chartWidth,
   series,
+  titleId,
 }: {
   chartWidth: number;
   series: Series;
+  titleId: string;
 }) {
   const { i18n, t } = useTranslation();
+  const formatTitle = (x: number) =>
+    t("pages.analytics.revenue-history-week-of", {
+      date: formatMediumDate(x / 1000, i18n.language, "UTC"),
+    });
   const isAllZero = series.every((item) =>
     item.data.every((datum) => datum.y === 0),
   );
@@ -89,7 +96,14 @@ function RevenueHistoryChart({
   return (
     <VictoryChart
       containerComponent={
-        <VictoryVoronoiContainer
+        <ChartContainer
+          describe={(points) =>
+            describeStackedBar({
+              formatTitle,
+              points,
+              totalLabel: t("common.charts.total-label"),
+            })
+          }
           labelComponent={
             <VictoryTooltip
               {...tooltipProps}
@@ -98,15 +112,12 @@ function RevenueHistoryChart({
               labelComponent={
                 <StackedBarTooltipLabel
                   flyoutWidth={tooltipFlyoutWidth}
-                  formatTitle={(x) =>
-                    t("pages.analytics.revenue-history-week-of", {
-                      date: formatMediumDate(x / 1000, i18n.language, "UTC"),
-                    })
-                  }
+                  formatTitle={formatTitle}
                 />
               }
             />
           }
+          labelledBy={titleId}
           labels={({ datum }: { datum: { childName: string; y: number } }) =>
             `${datum.childName}  ${formatUsd(datum.y)}`
           }
@@ -162,6 +173,7 @@ export function RevenueHistoryCard({
 }: Props) {
   const { t } = useTranslation();
   const [period, setPeriod] = useState<RevenueChartPeriod>("1y");
+  const titleId = useId();
   const [chartContainerRef, chartWidth] = useElementWidth();
   const {
     data: prices,
@@ -231,7 +243,13 @@ export function RevenueHistoryCard({
       );
     }
     if (series !== undefined) {
-      return <RevenueHistoryChart chartWidth={chartWidth} series={series} />;
+      return (
+        <RevenueHistoryChart
+          chartWidth={chartWidth}
+          series={series}
+          titleId={titleId}
+        />
+      );
     }
     return (
       <ChartPlaceholder
@@ -248,7 +266,7 @@ export function RevenueHistoryCard({
     <div className="-translate-y-px border-t border-blue-500 py-6">
       <div className="flex flex-col gap-3">
         <div className="flex w-full items-center justify-between">
-          <span className="text-b-medium text-gray-900">
+          <span className="text-b-medium text-gray-900" id={titleId}>
             {t("pages.analytics.revenue-history-label")}
           </span>
           <ClockRevertedIcon className="text-blue-500" />

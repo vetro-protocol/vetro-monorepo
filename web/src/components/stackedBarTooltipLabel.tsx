@@ -1,3 +1,4 @@
+import type { ChartPoint } from "components/chartContainer";
 import { useTranslation } from "react-i18next";
 import { xAxisStyle } from "utils/chartTheme";
 import { formatUsd } from "utils/currency";
@@ -10,6 +11,23 @@ const tooltipLineHeight = 1.6;
 const tooltipLineSpacing = tooltipFontSize * tooltipLineHeight;
 export const tooltipFlyoutHeight = (lines: number) =>
   (lines + 2) * tooltipLineSpacing + 16;
+
+export function describeStackedBar({
+  formatTitle,
+  points,
+  totalLabel,
+}: {
+  formatTitle: (x: number) => string;
+  points: ChartPoint[];
+  totalLabel: string;
+}) {
+  const total = points.reduce((sum, point) => sum + point.y, 0);
+  return [
+    formatTitle(points[0].x),
+    ...points.map((point) => `${point.childName}  ${formatUsd(point.y)}`),
+    `${totalLabel}  ${formatUsd(total)}`,
+  ].join(", ");
+}
 
 export function StackedBarTooltipLabel(props: {
   activePoints?: {

@@ -10,6 +10,7 @@
       "apy-column": "APY",
       "apy-label": "{{shareSymbol}} APY",
       "balance-column": "Balance",
+      "keyboard-hint": "Chart. Use the arrow keys to read the values.",
       "period-1-month": "1 month",
       "period-1-week": "1 week",
       "period-1-year": "1 year",

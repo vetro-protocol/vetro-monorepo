@@ -10,6 +10,7 @@
       "apy-column": "TEA",
       "apy-label": "TEA de {{shareSymbol}}",
       "balance-column": "Saldo",
+      "keyboard-hint": "Gráfico. Use las teclas de flecha para leer los valores.",
       "period-1-month": "1 mes",
       "period-1-week": "1 semana",
       "period-1-year": "1 año",
