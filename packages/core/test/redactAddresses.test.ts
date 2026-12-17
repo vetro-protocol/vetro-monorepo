@@ -53,6 +53,14 @@ describe("redactAddresses", function () {
     ).toBe("[address]%2C[address]");
   });
 
+  it("redacts addresses followed by non-hex word characters and adjacent addresses", function () {
+    const first = "0x1234567890abcdef1234567890abcdef12345678";
+    const second = "0xabcdefabcdefabcdefabcdefabcdefabcdefabcd";
+    expect(redactAddresses(`${first}g`)).toBe("[address]g");
+    expect(redactAddresses(`${first}_suffix`)).toBe("[address]_suffix");
+    expect(redactAddresses(`${first}${second}`)).toBe("[address][address]");
+  });
+
   it("redacts unaligned padded data", function () {
     expect(
       redactAddresses(
@@ -96,6 +104,11 @@ describe("redactAddresses", function () {
         "0x0000000000000000000000001234567890abcdef1234567890abcdef12345678",
       ),
     ).toBe("[address]");
+  });
+
+  it("redacts right-padded bytes20 values", function () {
+    const address = "1234567890abcdef1234567890abcdef12345678";
+    expect(redactAddresses(`0x${address}${"0".repeat(24)}`)).toBe("[address]");
   });
 
   it("redacts truncated and nested data without relying on alignment", function () {
