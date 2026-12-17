@@ -47,6 +47,7 @@ async function fail() {
     transaction: `GET /stored/${address}`,
   });
   console.error(`Route error ${address}`, { account: address });
+  Sentry.logger.error("Keyed log", { [address]: "log attribute value" });
   throw new Error(`Account ${address}`);
 }
 
@@ -166,5 +167,12 @@ describe("Sentry privacy", function () {
     expect(serialized).toContain("Breadcrumb [address]");
     expect(serialized).toContain("Route error [address]");
     expect(serialized).toContain("sentry.message.parameter.0");
+    const logs = JSON.stringify(
+      items.filter(([header]) => header.type === "log"),
+    );
+    expect(logs).toContain(
+      '"[address]":{"value":"log attribute value","type":"string"}',
+    );
+    expect(logs).not.toContain(address);
   });
 });

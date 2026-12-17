@@ -932,17 +932,6 @@ function redactValues(
 
 export default Sentry.withSentry(
   (env: Env) => ({
-    beforeBreadcrumb(breadcrumb) {
-      if (breadcrumb.message) {
-        breadcrumb.message = redactAddresses(breadcrumb.message);
-      }
-      if (breadcrumb.data) {
-        Object.entries(breadcrumb.data).forEach(function ([key, value]) {
-          breadcrumb.data![key] = redactValues(value);
-        });
-      }
-      return breadcrumb;
-    },
     beforeSend(event) {
       if (event.request) {
         delete event.request.headers;
@@ -956,9 +945,7 @@ export default Sentry.withSentry(
     beforeSendLog(log) {
       log.message = redactAddresses(log.message);
       if (log.attributes) {
-        Object.entries(log.attributes).forEach(function ([key, value]) {
-          log.attributes![key] = redactValues(value);
-        });
+        log.attributes = redactValues(log.attributes) as typeof log.attributes;
       }
       return log;
     },
