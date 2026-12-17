@@ -1,4 +1,11 @@
-import { type KeyboardEvent, useId, useState } from "react";
+import { isCoveredByOverlay } from "hooks/useOverlay";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   VictoryVoronoiContainer,
@@ -59,24 +66,47 @@ function getNextIndex({
 export function ChartContainer({ describe, labelledBy, ...props }: Props) {
   const { t } = useTranslation();
   const hintId = useId();
+  const [isDismissed, setIsDismissed] = useState(false);
   const [keyboardIndex, setKeyboardIndex] = useState<number>();
+  const ref = useRef<HTMLDivElement>(null);
   const groups = getPointGroups(props);
   const lastIndex = Math.max(groups.length - 1, 0);
   const selectedIndex = Math.min(keyboardIndex ?? lastIndex, lastIndex);
   const selectedPoints = groups[selectedIndex] ?? [];
   const isKeyboardActive =
     keyboardIndex !== undefined && selectedPoints.length > 0;
+  const isTooltipVisible =
+    !isDismissed && (isKeyboardActive || Boolean(props.activePoints?.length));
+
+  useEffect(
+    function () {
+      if (!isTooltipVisible) {
+        return undefined;
+      }
+      // Same as Tooltip: Escape closes the hover tooltip too, and is stopped so
+      // that it does not also close the overlay around the chart.
+      function onKeyUp(event: KeyboardEvent) {
+        if (event.key !== "Escape") {
+          return;
+        }
+        if (!isCoveredByOverlay(ref.current)) {
+          event.stopPropagation();
+        }
+        setIsDismissed(true);
+        setKeyboardIndex(undefined);
+      }
+      window.addEventListener("keyup", onKeyUp, true);
+      return () => window.removeEventListener("keyup", onKeyUp, true);
+    },
+    [isTooltipVisible],
+  );
 
   const describePoints =
     describe ??
     ((points: ChartPoint[]) =>
       points.map((datum) => props.labels?.({ datum })).join(", "));
 
-  const onKeyDown = function (event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      setKeyboardIndex(undefined);
-      return;
-    }
+  const onKeyDown = function (event: ReactKeyboardEvent) {
     const nextIndex = getNextIndex({
       index: selectedIndex,
       key: event.key,
@@ -86,7 +116,13 @@ export function ChartContainer({ describe, labelledBy, ...props }: Props) {
       return;
     }
     event.preventDefault();
+    setIsDismissed(false);
     setKeyboardIndex(nextIndex);
+  };
+
+  const onPointerMove = function () {
+    setIsDismissed(false);
+    setKeyboardIndex(undefined);
   };
 
   const getMousePosition = function (points: ChartPoint[]) {
@@ -110,7 +146,8 @@ export function ChartContainer({ describe, labelledBy, ...props }: Props) {
       className="size-full rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
       onBlur={() => setKeyboardIndex(undefined)}
       onKeyDown={onKeyDown}
-      onPointerMove={() => setKeyboardIndex(undefined)}
+      onPointerMove={onPointerMove}
+      ref={ref}
       role="slider"
       tabIndex={0}
     >
@@ -123,6 +160,7 @@ export function ChartContainer({ describe, labelledBy, ...props }: Props) {
           activePoints: selectedPoints,
           mousePosition: getMousePosition(selectedPoints),
         })}
+        {...(isDismissed && { activePoints: [] })}
       />
     </div>
   );

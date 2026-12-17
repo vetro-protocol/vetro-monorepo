@@ -5,11 +5,15 @@ import {
   VictoryStack,
   VictoryTooltip,
 } from "victory";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { Drawer } from "../../src/components/base/drawer";
 import { ChartContainer } from "../../src/components/chartContainer";
+
+import { moveMouseAway } from "./mouse";
+import { waitForOpen } from "./transitions";
 
 const lineData = [
   { x: 1, y: 10 },
@@ -37,6 +41,10 @@ const LineChart = ({ titleId = "line-title" }: { titleId?: string }) => (
 );
 
 describe("ChartContainer", function () {
+  beforeEach(async function () {
+    await moveMouseAway();
+  });
+
   it("names each slider after its chart title", async function () {
     const screen = await render(
       <>
@@ -106,6 +114,52 @@ describe("ChartContainer", function () {
       .element(screen.getByRole("button", { name: "After" }))
       .toHaveFocus();
     await expect.element(screen.getByText("Day 2: 20")).not.toBeInTheDocument();
+  });
+
+  it("hides the hover tooltip on Escape without focus", async function () {
+    const screen = await render(<LineChart />);
+    await screen.getByRole("slider").hover();
+    await expect.element(screen.getByText("Day 2: 20")).toBeVisible();
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(screen.getByText("Day 2: 20")).not.toBeInTheDocument();
+  });
+
+  it("keeps the hover tooltip hidden after Escape until the next arrow key", async function () {
+    const screen = await render(<LineChart />);
+    await screen.getByRole("slider").hover();
+    await expect.element(screen.getByText("Day 2: 20")).toBeVisible();
+
+    await userEvent.tab();
+    await userEvent.keyboard("{Home}");
+    await expect.element(screen.getByText("Day 1: 10")).toBeVisible();
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(screen.getByText("Day 1: 10")).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Day 2: 20")).not.toBeInTheDocument();
+
+    await userEvent.keyboard("{End}");
+    await expect.element(screen.getByText("Day 3: 30")).toBeVisible();
+  });
+
+  it("closes the tooltip on Escape without closing the drawer around it", async function () {
+    const screen = await render(
+      <Drawer onClose={vi.fn()} title="Settings">
+        <LineChart />
+      </Drawer>,
+    );
+    const drawer = screen.getByRole("dialog", { name: "Settings" });
+    await waitForOpen(drawer);
+    await screen.getByRole("slider").hover();
+    await expect.element(screen.getByText("Day 2: 20")).toBeVisible();
+
+    await userEvent.keyboard("{Escape}");
+
+    await expect.element(screen.getByText("Day 2: 20")).not.toBeInTheDocument();
+    await new Promise(requestAnimationFrame);
+    await expect.element(drawer).toHaveAttribute("data-state", "open");
   });
 
   it("selects every stacked bar at the same x together", async function () {
