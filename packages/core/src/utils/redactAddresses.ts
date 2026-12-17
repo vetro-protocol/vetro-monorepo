@@ -1,19 +1,17 @@
-const paddedAddress = /0{24,}[0-9a-f]{40}/gi;
-
 // eslint-disable-next-line prefer-arrow/prefer-arrow-functions -- Package exports use declarations.
 export function redactAddresses(text: string) {
-  // ABI word boundaries keep an address's padding separate from its neighbors.
+  // Calldata cannot be split into words without its ABI, so retain only the
+  // first four bytes of longer hex data.
   return text.replace(/0x([0-9a-f]+)\b/gi, function (match, hex: string) {
     if (hex.length === 40) {
       return "[address]";
     }
-    const selectorLength = hex.length % 64 === 8 ? 8 : 0;
-    if ((hex.length - selectorLength) % 64 !== 0) {
-      return match.replace(paddedAddress, "[address]");
+    if (hex.length === 64) {
+      return /^0{24}/.test(hex) ? "[address]" : match;
     }
-    const words = hex.slice(selectorLength).match(/.{64}/g) ?? [];
-    return `0x${hex.slice(0, selectorLength)}${words
-      .map((word) => (/^0{24}/.test(word) ? "[address]" : word))
-      .join("")}`;
+    if (hex.length < 40) {
+      return match;
+    }
+    return `0x${hex.slice(0, 8)}[data]`;
   });
 }

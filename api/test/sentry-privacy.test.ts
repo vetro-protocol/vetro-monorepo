@@ -151,8 +151,8 @@ describe("Sentry privacy", function () {
     expect(serialized).not.toContain(queryMarker);
     expect(serialized).not.toContain("America/New_York");
     expect(serialized).toContain("[address]");
-    expect(serialized).toContain("0xa9059cbb[address]");
-    expect(serialized).toContain("result 0x[address][address]");
+    expect(serialized).toContain("0xa9059cbb[data]");
+    expect(serialized).toContain("result 0x00000000[data]");
     expect(serialized).toContain(`https://api.example.com${route}/[address]`);
     expect(serialized).toContain("GET /stored/[address]");
     expect(serialized).toContain("Event for [address]");
