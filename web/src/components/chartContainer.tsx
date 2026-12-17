@@ -38,6 +38,25 @@ function getPointGroups(props: Omit<Props, "labelledBy">) {
   return [...groups.values()].sort((a, b) => a[0]._voronoiX - b[0]._voronoiX);
 }
 
+function getSelectedIndex({
+  groups,
+  hovered = [],
+  keyboardIndex,
+}: {
+  groups: ChartPoint[][];
+  hovered: ChartPoint[] | undefined;
+  keyboardIndex: number | undefined;
+}) {
+  const lastIndex = Math.max(groups.length - 1, 0);
+  const hoveredIndex = groups.findIndex(
+    ([point]) =>
+      point._voronoiX === hovered[0]?._voronoiX &&
+      point._voronoiY === hovered[0]?._voronoiY,
+  );
+  const index = keyboardIndex ?? (hoveredIndex >= 0 ? hoveredIndex : lastIndex);
+  return Math.min(index, lastIndex);
+}
+
 function getNextIndex({
   index,
   key,
@@ -71,7 +90,11 @@ export function ChartContainer({ describe, labelledBy, ...props }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const groups = getPointGroups(props);
   const lastIndex = Math.max(groups.length - 1, 0);
-  const selectedIndex = Math.min(keyboardIndex ?? lastIndex, lastIndex);
+  const selectedIndex = getSelectedIndex({
+    groups,
+    hovered: props.activePoints,
+    keyboardIndex,
+  });
   const selectedPoints = groups[selectedIndex] ?? [];
   const isKeyboardActive =
     keyboardIndex !== undefined && selectedPoints.length > 0;

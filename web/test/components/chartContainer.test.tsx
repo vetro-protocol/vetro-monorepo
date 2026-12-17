@@ -91,6 +91,20 @@ describe("ChartContainer", function () {
     await expect.element(screen.getByText("Day 3: 30")).toBeVisible();
   });
 
+  it("reads the hovered point and moves on from it with the arrow keys", async function () {
+    const screen = await render(<LineChart />);
+    const slider = screen.getByRole("slider");
+    await slider.hover();
+    await expect.element(screen.getByText("Day 2: 20")).toBeVisible();
+    await expect.element(slider).toHaveAttribute("aria-valuetext", "Day 2: 20");
+
+    await userEvent.tab();
+    await userEvent.keyboard("{ArrowLeft}");
+
+    await expect.element(slider).toHaveAttribute("aria-valuetext", "Day 1: 10");
+    await expect.element(screen.getByText("Day 1: 10")).toBeVisible();
+  });
+
   it("hides the tooltip on Escape and on blur", async function () {
     const screen = await render(
       <>
