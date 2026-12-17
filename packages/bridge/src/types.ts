@@ -33,7 +33,7 @@ export type SendParams = {
   amount: bigint;
   approveAmount?: bigint;
   destinationChainId: Chain["id"];
-  minAmount?: bigint;
+  minAmount: bigint;
   oftAddress: Address;
   recipient: Address;
 };
@@ -41,7 +41,13 @@ export type SendParams = {
 export type QuoteSendParams = {
   amount: bigint;
   destinationChainId: Chain["id"];
-  minAmount?: bigint;
+  minAmount: bigint;
   oftAddress: Address;
   recipient: Address;
+};
+
+export type QuoteOftParams = {
+  address: Address;
+  amount: bigint;
+  destinationChainId: Chain["id"];
 };

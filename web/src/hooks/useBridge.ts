@@ -4,10 +4,10 @@ import { tokenBalanceQueryKey } from "@hemilabs/react-hooks/useTokenBalance";
 import { useUpdateNativeBalanceAfterReceipt } from "@hemilabs/react-hooks/useUpdateNativeBalanceAfterReceipt";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { SendEvents } from "@vetro-protocol/bridge";
-import { send } from "@vetro-protocol/bridge/actions";
+import { quoteOft, send } from "@vetro-protocol/bridge/actions";
 import type { EventEmitter } from "events";
 import type { Address, Chain } from "viem";
-import { useAccount, useWalletClient } from "wagmi";
+import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 
 import { previewBridgeQueryKey } from "./usePreviewBridge";
 
@@ -17,6 +17,7 @@ export const useBridge = function ({
   destinationChainId,
   oftAddress,
   onEmitter,
+  onError,
   sourceChainId,
   sourceTokenAddress,
 }: {
@@ -25,10 +26,12 @@ export const useBridge = function ({
   destinationChainId: Chain["id"];
   oftAddress: Address;
   onEmitter?: (emitter: EventEmitter<SendEvents>) => void;
+  onError?: VoidFunction;
   sourceChainId: Chain["id"];
   sourceTokenAddress: Address;
 }) {
   const { address: account } = useAccount();
+  const publicClient = usePublicClient({ chainId: sourceChainId });
   const { data: walletClient } = useWalletClient({ chainId: sourceChainId });
   const ensureConnectedTo = useEnsureConnectedTo();
   const queryClient = useQueryClient();
@@ -54,13 +57,23 @@ export const useBridge = function ({
       if (!walletClient) {
         throw new Error("Wallet client is not ready");
       }
+      if (!publicClient) {
+        throw new Error("Public client is not ready");
+      }
 
       await ensureConnectedTo(sourceChainId);
+
+      const { amountReceived, amountSent } = await quoteOft(publicClient, {
+        address: oftAddress,
+        amount,
+        destinationChainId,
+      });
 
       const { emitter, promise } = send(walletClient, {
         amount,
         approveAmount,
         destinationChainId,
+        minAmount: amountReceived,
         oftAddress,
         recipient: account,
       });
@@ -83,12 +96,13 @@ export const useBridge = function ({
 
         // optimistically deduct the bridged amount from the source balance
         queryClient.setQueryData(sourceBalanceKey, (old: bigint | undefined) =>
-          old === undefined ? old : old - amount,
+          old === undefined ? old : old - amountSent,
         );
       });
 
       return promise;
     },
+    onError,
     onSettled() {
       queryClient.invalidateQueries({
         queryKey: allowanceKey,
