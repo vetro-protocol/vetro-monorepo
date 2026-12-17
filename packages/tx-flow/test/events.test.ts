@@ -230,6 +230,18 @@ describe("flow events and waitForOutcome", function () {
     ]);
   });
 
+  it("resolves on success when a change listener added before it disposes the flow", async function () {
+    const flow = createFlow(() => true);
+    flow.on("change", function (snapshot, change) {
+      if (change.kind === "flow" && snapshot.status === "succeeded") {
+        flow.dispose();
+      }
+    });
+    await expect(waitForOutcome(flow)).resolves.toMatchObject({
+      status: "succeeded",
+    });
+  });
+
   it("stops calling a listener after off", async function () {
     const flow = createFlow(() => true);
     const listener = vi.fn();

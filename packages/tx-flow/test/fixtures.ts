@@ -73,7 +73,7 @@ export const createTransaction = (hash: Hash): Transaction => ({
   yParity: 0,
 });
 
-export const createSnapshot = function ({
+export function createSnapshot({
   initial,
   input,
   kind = "tx",
@@ -96,4 +96,4 @@ export const createSnapshot = function ({
     status: "running",
     type,
   };
-};
+}

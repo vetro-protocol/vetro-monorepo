@@ -144,7 +144,7 @@ describe("createFlowStore", function () {
   it("saves a started flow with its meta", function () {
     const store = createStore(storage);
     const { flowId } = startIn(store);
-    expect(store.get(flowId)).toMatchObject({ flowId, meta });
+    expect(store.get(flowId)).toMatchObject({ flowId, meta, resumed: false });
     expect(storage.getItem(savedKey)).toContain(flowId);
   });
 
@@ -204,7 +204,7 @@ describe("createFlowStore after a reload", function () {
     const listener = vi.fn();
     store.onFlow(listener);
     await store.restore(clientsOf(account));
-    expect(store.list()).toMatchObject([{ flowId, meta }]);
+    expect(store.list()).toMatchObject([{ flowId, meta, resumed: true }]);
     expect(listener).toHaveBeenCalledExactlyOnceWith(store.get(flowId));
   });
 

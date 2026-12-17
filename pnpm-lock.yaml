@@ -366,12 +366,6 @@ importers:
       '@vetro-protocol/treasury':
         specifier: workspace:*
         version: link:../treasury
-      to-promise-event:
-        specifier: 1.0.0
-        version: 1.0.0
-      viem-erc20:
-        specifier: 2.2.1
-        version: 2.2.1(viem@2.58.4(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.3.5))
     devDependencies:
       '@tsconfig/node24':
         specifier: 24.0.4
@@ -684,6 +678,9 @@ importers:
       '@vetro-protocol/treasury':
         specifier: workspace:*
         version: link:../packages/treasury
+      '@vetro-protocol/tx-flow':
+        specifier: workspace:*
+        version: link:../packages/tx-flow
       '@vetro-protocol/ve-vetro':
         specifier: workspace:*
         version: link:../packages/ve-vetro

@@ -55,7 +55,7 @@ const toEvents = function ({
   return [{ receipt, transaction: replacement.transaction, type: "replaced" }];
 };
 
-export const trackTransaction = async function ({
+export async function trackTransaction({
   account,
   lostAfterMs,
   onEvent,
@@ -126,4 +126,4 @@ export const trackTransaction = async function ({
       await sleep(publicClient.pollingInterval);
     }
   }
-};
+}

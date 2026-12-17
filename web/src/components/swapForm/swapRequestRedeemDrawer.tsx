@@ -15,7 +15,7 @@ const SwapProgressDrawer = lazyWithReload(() =>
   })),
 );
 
-export type RequestRedeemFlowStatus =
+type RequestRedeemFlowStatus =
   | "approve-error"
   | "approved"
   | "approving"
@@ -52,9 +52,11 @@ const confirmStepStatuses: Record<
 };
 
 type Props = {
+  failureDescription?: string;
   flowStatus: Exclude<RequestRedeemFlowStatus, "idle">;
   fromAmount: string;
   fromToken: TokenWithGateway;
+  notice?: ReactNode;
   onClose: VoidFunction;
   onRetry: VoidFunction;
   showApproveStep: boolean;

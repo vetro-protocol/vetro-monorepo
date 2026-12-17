@@ -8,6 +8,7 @@ import { useActivityTracking } from "hooks/useActivityTracking";
 import { useClaimWithdraw } from "hooks/useClaimWithdraw";
 import { useNowTickingPast } from "hooks/useNowTickingPast";
 import { useVaultPeggedToken } from "hooks/useVaultPeggedToken";
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TokenWithGateway } from "types";
@@ -21,7 +22,7 @@ import { getTicketStatus } from "./getTicketStatus";
 
 type ActivityTextParams = {
   peggedToken: TokenWithGateway | undefined;
-  t: ReturnType<typeof useTranslation>["t"];
+  t: TFunction;
   ticket: ExitTicket;
 };
 

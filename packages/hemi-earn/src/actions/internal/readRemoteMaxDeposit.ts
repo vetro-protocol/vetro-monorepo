@@ -2,7 +2,7 @@ import { getGateway, getMaxDeposit } from "@vetro-protocol/gateway/actions";
 import type { Address, Client } from "viem";
 import { asset } from "viem-erc4626/actions";
 
-export const readRemoteMaxDeposit = async function ({
+export async function readRemoteMaxDeposit({
   ethereumClient,
   remoteAsset,
   remoteShare,
@@ -18,4 +18,4 @@ export const readRemoteMaxDeposit = async function ({
     address: gateway,
     tokenIn: remoteAsset,
   });
-};
+}

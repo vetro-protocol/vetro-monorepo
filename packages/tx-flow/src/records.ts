@@ -7,7 +7,7 @@ export type FlowStorage = {
 
 type Records<T> = Readonly<Record<string, T>>;
 
-export const createRecords = function <T>({
+export function createRecords<T>({
   key,
   storage,
 }: {
@@ -53,4 +53,4 @@ export const createRecords = function <T>({
     },
     set: (id: string, value: T) => write({ ...read(), [id]: value }),
   };
-};
+}

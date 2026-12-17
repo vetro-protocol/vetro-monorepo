@@ -42,7 +42,7 @@ export const testClient = createTestClient({
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export const waitFor = async function (check: () => boolean, ms = 4000) {
+export async function waitFor(check: () => boolean, ms = 4000) {
   const start = Date.now();
   while (!check()) {
     if (Date.now() - start > ms) {
@@ -50,7 +50,7 @@ export const waitFor = async function (check: () => boolean, ms = 4000) {
     }
     await sleep(15);
   }
-};
+}
 
 export const mineBlock = () => mine(testClient, { blocks: 1 });
 
@@ -76,7 +76,7 @@ export const sendTo = ({
     to,
   });
 
-export const record = function (flow: RunningFlow) {
+export function record(flow: RunningFlow) {
   const log: string[] = [];
   flow.on("change", function (_snapshot, change) {
     if (change.kind === "step") {
@@ -86,29 +86,29 @@ export const record = function (flow: RunningFlow) {
     }
   });
   return log;
-};
+}
 
-export const currentState = function (flow: RunningFlow) {
+export function currentState(flow: RunningFlow) {
   const snapshot = flow.getSnapshot();
   return snapshot.status === "succeeded"
     ? undefined
     : snapshot.path.find((visit) => visit.key === snapshot.current)?.state;
-};
+}
 
 export const stateOf = (flow: RunningFlow, key: string) =>
   flow.getSnapshot().path.find((visit) => visit.key === key)?.state;
 
-export const pendingHash = function (flow: RunningFlow, key: string) {
+export function pendingHash(flow: RunningFlow, key: string) {
   const state = stateOf(flow, key);
   return state?.status === "pending" ? state.hash : undefined;
-};
+}
 
-export const pendingNonce = function (flow: RunningFlow, key: string) {
+export function pendingNonce(flow: RunningFlow, key: string) {
   const state = stateOf(flow, key);
   return state?.status === "pending" ? state.nonce : undefined;
-};
+}
 
-export const startAnvil = async function () {
+export async function startAnvil() {
   const anvil: ChildProcess = spawn("anvil", [
     "--port",
     String(port),
@@ -126,4 +126,4 @@ export const startAnvil = async function () {
   }
   anvil.kill();
   throw new Error("anvil did not start");
-};
+}

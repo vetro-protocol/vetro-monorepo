@@ -8,6 +8,10 @@ vi.mock("components/requireWalletConnected", () => ({
   RequireWalletConnected: ({ children }: { children: ReactNode }) => children,
 }));
 
+vi.mock("components/swapForm/useSwapInProgress", () => ({
+  useSwapInProgress: () => false,
+}));
+
 const props = {
   actionText: "Swap",
   inputError: undefined,

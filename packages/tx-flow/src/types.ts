@@ -27,7 +27,7 @@ type BaseContext<Input> = {
   input: Input;
   publicClients: Readonly<Record<number, Client>>;
   receipts: Partial<Record<string, TransactionReceipt>>;
-  retries: number;
+  resendCount: number;
   signatures: Partial<Record<string, Hex>>;
   visit: number;
   walletClient: WalletClient;

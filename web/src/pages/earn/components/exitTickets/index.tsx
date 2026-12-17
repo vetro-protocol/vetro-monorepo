@@ -9,6 +9,7 @@ import { Toast } from "components/base/toast";
 import { GeoRestrictedButton } from "components/geoRestrictedButton";
 import { RequireWalletConnected } from "components/requireWalletConnected";
 import { useNowTickingPast } from "hooks/useNowTickingPast";
+import type { TFunction } from "i18next";
 import { TableCellsIcon } from "pages/earn/icons/tableCellsIcon";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -60,7 +61,7 @@ export const getColumns = ({
   isWithdrawingAll: boolean;
   onDeleteSuccess: VoidFunction;
   onWithdrawingChange: (isWithdrawing: boolean) => void;
-  t: ReturnType<typeof useTranslation>["t"];
+  t: TFunction;
 }): TableColumnDef<ExitTicket>[] => [
   {
     cell: ({ row }) => <DateCreatedCell ticket={row.original} />,

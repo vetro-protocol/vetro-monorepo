@@ -278,6 +278,7 @@ Borrow runs on pre-existing Morpho Blue markets. Every market lends a pegged tok
 | Command                                                                           | Encodes                  | Notes                                                                                                                                                                                                                   |
 | --------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `vetro-cli borrow approve --token <tok> --amount <n>`                             | `encodeApproveData`      | Generates the calldata that allows Morpho Blue to spend the collateral or loan token of an enabled market. `--amount 0` resets the allowance.                                                                           |
+| `vetro-cli borrow repay --market <m> --amount <n> --on-behalf <addr>`             | `encodeRepayAssets`      | Repays `<n>` of the loan token on the position of `<addr>`, from the signer. Fails when `<n>` is more than the debt. Interest accrues until the transaction is mined, so a repay of the whole debt leaves a small debt. |
 | `vetro-cli borrow supply-collateral --market <m> --amount <n> --on-behalf <addr>` | `encodeSupplyCollateral` | Adds `<n>` of the collateral token to the position of `<addr>`. Morpho Blue pulls the collateral token from the signer. Run `approve` first when the allowance is less than `<n>`. `<addr>` cannot be the zero address. |
 
 #### Read operations
@@ -301,3 +302,14 @@ vetro-cli borrow position --market hemiBTC/VUSD --account 0xAgent
 ```
 
 Sign both transactions with the address that holds the collateral token. On `allowance`, `--account` is that signer. On `supply-collateral`, `--on-behalf` is the position owner, which gets the collateral.
+
+### Repaying on borrow
+
+```sh
+vetro-cli borrow position --market hemiBTC/VUSD --account 0xAgent         # borrowAssets is the debt
+vetro-cli borrow allowance --token VUSD --account 0xAgent                  # less than 40000000000000000000 (40 VUSD) → approval needed
+vetro-cli borrow approve --token VUSD --amount 40                          # sign + broadcast
+vetro-cli borrow repay --market hemiBTC/VUSD --amount 40 --on-behalf 0xAgent   # sign + broadcast
+```
+
+Sign both transactions with the address that holds the loan token. On `repay`, `--on-behalf` is the position owner, whose debt goes down.
