@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/cloudflare";
+import { redactAddresses } from "@vetro-protocol/core";
 import { sVetBtcAddress, sVusdAddress } from "@vetro-protocol/earn";
 import { type Context, Hono, type Next } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -896,17 +897,98 @@ const handler = Object.assign(app, {
   },
 }) satisfies ExportedHandler<Env>;
 
+function redactValues(
+  value: unknown,
+  copies = new WeakMap<object, unknown>(),
+): unknown {
+  if (typeof value === "string") {
+    return redactAddresses(value);
+  }
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (copies.has(value)) {
+    return copies.get(value);
+  }
+  if (Array.isArray(value)) {
+    const result: unknown[] = [];
+    copies.set(value, result);
+    value.forEach((item) => result.push(redactValues(item, copies)));
+    return result;
+  }
+  if (
+    Object.getPrototypeOf(value) !== Object.prototype &&
+    Object.getPrototypeOf(value) !== null
+  ) {
+    return value;
+  }
+  const result: Record<string, unknown> = {};
+  copies.set(value, result);
+  Object.entries(value).forEach(function ([key, item]) {
+    result[key] = redactValues(item, copies);
+  });
+  return result;
+}
+
 export default Sentry.withSentry(
   (env: Env) => ({
+    beforeBreadcrumb(breadcrumb) {
+      if (breadcrumb.message) {
+        breadcrumb.message = redactAddresses(breadcrumb.message);
+      }
+      if (breadcrumb.data) {
+        Object.entries(breadcrumb.data).forEach(function ([key, value]) {
+          breadcrumb.data![key] = redactValues(value);
+        });
+      }
+      return breadcrumb;
+    },
+    beforeSend(event) {
+      if (event.request) {
+        if (event.request.url) {
+          event.request.url = redactAddresses(event.request.url);
+        }
+        delete event.request.headers;
+        delete event.request.query_string;
+      }
+      if (event.transaction) {
+        event.transaction = redactAddresses(event.transaction);
+      }
+      event.exception?.values?.forEach(function (exception) {
+        if (exception.value) {
+          exception.value = redactAddresses(exception.value);
+        }
+      });
+      if (event.tags) {
+        Object.entries(event.tags).forEach(function ([key, value]) {
+          if (typeof value === "string") {
+            event.tags![key] = redactAddresses(value);
+          }
+        });
+      }
+      if (event.contexts) {
+        delete event.contexts.culture;
+      }
+      return event;
+    },
+    beforeSendLog(log) {
+      log.message = redactAddresses(log.message);
+      if (log.attributes) {
+        Object.entries(log.attributes).forEach(function ([key, value]) {
+          log.attributes![key] = redactValues(value);
+        });
+      }
+      return log;
+    },
     dataCollection: {
       cookies: false,
       databaseQueryData: false,
       genAI: { inputs: false, outputs: false },
       graphQL: { document: false, variables: false },
       httpBodies: [],
-      httpHeaders: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+      httpHeaders: false,
       queues: false,
-      urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+      urlQueryParams: false,
       userInfo: false,
     },
     dsn: env.SENTRY_DSN,

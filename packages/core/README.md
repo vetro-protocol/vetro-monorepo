@@ -107,6 +107,10 @@ isAddressValid(address: Address | undefined): address is Address;
 
 Narrows to `Address`, rejecting `undefined`, malformed values, failed checksums, and the zero address.
 
+### `redactAddresses`
+
+Replaces EVM addresses and calldata-padded addresses in a string with `[address]`.
+
 ### `updateRpcUrls`
 
 ```ts

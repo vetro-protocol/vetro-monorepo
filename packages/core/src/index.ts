@@ -25,4 +25,5 @@ export {
 export { knownTokens } from "./tokens.ts";
 export type { Gateway, StrategySource, Token } from "./types.ts";
 export { isAddressValid } from "./utils/isAddressValid.ts";
+export { redactAddresses } from "./utils/redactAddresses.ts";
 export { updateRpcUrls } from "./utils/updateRpcUrls.ts";
