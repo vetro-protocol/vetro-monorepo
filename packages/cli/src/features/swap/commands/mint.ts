@@ -100,6 +100,12 @@ export function register(swap: Command) {
         throw new Error(`Minting from "${options.from}" is paused`);
       }
 
+      if (peggedTokenOut === 0n) {
+        throw new Error(
+          `Amount is too small to mint from "${options.from}": it mints 0`,
+        );
+      }
+
       if (peggedTokenOut > maxMint) {
         const peggedToken = await getGatewayPeggedToken({
           client,
