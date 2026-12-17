@@ -100,6 +100,13 @@ export function register(swap: Command) {
         throw new Error(`Minting from "${options.from}" is paused`);
       }
 
+      // The gateway does not revert a deposit that mints 0: it would take the token and mint nothing.
+      if (peggedTokenOut === 0n) {
+        throw new Error(
+          `Amount is too small to mint from "${options.from}": it mints 0`,
+        );
+      }
+
       if (peggedTokenOut > maxMint) {
         const peggedToken = await getGatewayPeggedToken({
           client,

@@ -86,6 +86,13 @@ export const usdc = {
   symbol: "USDC",
 } as const;
 
+export const usdt = {
+  address: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+  balanceSlot: 2,
+  decimals: 6,
+  symbol: "USDT",
+} as const;
+
 export const vetBtc = {
   address: "0xf196C68233464A16CFDa319a47c21f4cECa62001",
   balanceSlot: 0,
