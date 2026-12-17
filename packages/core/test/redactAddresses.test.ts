@@ -19,7 +19,7 @@ describe("redactAddresses", function () {
     ).toBe("0x12345678[data]");
   });
 
-  it("redacts previous words that end in zeros", function () {
+  it("redacts calldata whose selector ends in zeros", function () {
     const word = `${"a".repeat(62)}00`;
     expect(
       redactAddresses(

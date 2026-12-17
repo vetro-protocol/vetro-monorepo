@@ -34,7 +34,10 @@ async function fail() {
         },
       ],
     },
-    extra: { details: { accounts: [address, `account ${address}`] } },
+    extra: {
+      addressMap: { [address]: "keyed value" },
+      details: { accounts: [address, `account ${address}`] },
+    },
     message: `Event for ${address}`,
     request: {
       headers: { "x-test-header": headerMarker },
@@ -156,6 +159,7 @@ describe("Sentry privacy", function () {
     expect(serialized).toContain(`https://api.example.com${route}/[address]`);
     expect(serialized).toContain("GET /stored/[address]");
     expect(serialized).toContain("Event for [address]");
+    expect(serialized).toContain('"addressMap":{"[address]":"keyed value"}');
     expect(serialized).toContain(
       '"accounts":["[address]","account [address]"]',
     );

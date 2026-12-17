@@ -925,7 +925,7 @@ function redactValues(
   const result: Record<string, unknown> = {};
   copies.set(value, result);
   Object.entries(value).forEach(function ([key, item]) {
-    result[key] = redactValues(item, copies);
+    result[redactAddresses(key)] = redactValues(item, copies);
   });
   return result;
 }
