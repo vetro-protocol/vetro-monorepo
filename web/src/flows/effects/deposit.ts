@@ -3,19 +3,13 @@ import { tokenBalanceQueryKey } from "@hemilabs/react-hooks/useTokenBalance";
 import type { DepositEntry } from "flows/meta";
 import { findVisit } from "flows/status";
 import { analyticsTreasuryQueryKey } from "hooks/useAnalyticsTreasury";
-import { costBasisQueryKey } from "hooks/useCostBasis";
-import { earnedAmountUsdQueryKey } from "hooks/useEarnedAmountUsd";
 import { gatewayMaxDepositsQueryKey } from "hooks/useMaxDeposit";
 import { maxMintQueryKey } from "hooks/useMaxMint";
 import { maxWithdrawQueryKey } from "hooks/useMaxWithdraw";
-import { poolDepositsQueryKey } from "hooks/usePoolDeposits";
 import { previewDepositQueryKey } from "hooks/usePreviewDeposit";
-import { stakedBalanceQueryKey } from "hooks/useStakedBalance";
-import { stakedUsdQueryKey } from "hooks/useStakedUsd";
 import { treasuryReservesQueryKey } from "hooks/useTreasuryReserves";
 import { mainnet } from "networks/mainnet";
 import type { TreasuryToken } from "types";
-import { type CostBases, bumpCostBasis } from "utils/costBasis";
 import { getReceivedAmount } from "utils/receipt";
 import { type Address, isAddressEqual, type TransactionReceipt } from "viem";
 
@@ -26,6 +20,7 @@ import {
   onFlowSettled,
   watchToken,
 } from "./shared";
+import { applyStake, invalidateStake } from "./stake";
 
 type Params = Omit<FlowListenerParams<DepositEntry>, "emitter">;
 
@@ -78,7 +73,7 @@ const applyMint = function ({
   );
 };
 
-const applyStake = function ({ entry, queryClient }: Params) {
+const applyDepositStake = function ({ entry, queryClient }: Params) {
   const {
     account,
     input,
@@ -87,32 +82,13 @@ const applyStake = function ({ entry, queryClient }: Params) {
   if (!stake || !input.stake) {
     return;
   }
-  const { assets } = stake;
-  const stakingVaultAddress = input.stake.vaultAddress;
-  queryClient.setQueryData(
-    tokenBalanceQueryKey(
-      { address: input.stake.peggedToken, chainId: mainnet.id },
-      account,
-    ),
-    addToBalance(-assets),
-  );
-  queryClient.setQueryData(
-    stakedBalanceQueryKey({
-      account,
-      chainId: mainnet.id,
-      stakingVaultAddress,
-    }),
-    addToBalance(assets),
-  );
-  queryClient.setQueryData(
-    poolDepositsQueryKey({ chainId: mainnet.id, stakingVaultAddress }),
-    addToBalance(assets),
-  );
-  queryClient.setQueryData(
-    costBasisQueryKey(account),
-    (old: CostBases | undefined) =>
-      bumpCostBasis({ assets, costBases: old, stakingVaultAddress }),
-  );
+  applyStake({
+    account,
+    assets: stake.assets,
+    peggedToken: input.stake.peggedToken,
+    queryClient,
+    stakingVaultAddress: input.stake.vaultAddress,
+  });
 };
 
 const invalidateMint = function ({ entry, queryClient }: Params) {
@@ -156,52 +132,19 @@ const invalidateMint = function ({ entry, queryClient }: Params) {
   });
 };
 
-const invalidateStake = async function ({ entry, queryClient }: Params) {
+const invalidateDepositStake = function ({ entry, queryClient }: Params) {
   const snapshot = entry.flow.getSnapshot();
   const { account, input } = snapshot;
   if (!input.stake || !findVisit(snapshot, "stake-approve")) {
     return;
   }
-  const { peggedToken, vaultAddress: stakingVaultAddress } = input.stake;
-  const keys = [
-    allowanceQueryKey({
-      owner: account,
-      spender: stakingVaultAddress,
-      token: { address: peggedToken, chainId: mainnet.id },
-    }),
-    tokenBalanceQueryKey(
-      { address: peggedToken, chainId: mainnet.id },
-      account,
-    ),
-  ];
-  keys.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
-  if (entry.resumed) {
-    queryClient.removeQueries({ queryKey: costBasisQueryKey(account) });
-  }
-  await queryClient.refetchQueries({
-    queryKey: tokenBalanceQueryKey(
-      { address: stakingVaultAddress, chainId: mainnet.id },
-      account,
-    ),
+  invalidateStake({
+    account,
+    peggedToken: input.stake.peggedToken,
+    queryClient,
+    resumed: entry.resumed,
+    stakingVaultAddress: input.stake.vaultAddress,
   });
-  [
-    stakedBalanceQueryKey({
-      account,
-      chainId: mainnet.id,
-      stakingVaultAddress,
-    }),
-    stakedUsdQueryKey({
-      account,
-      chainId: mainnet.id,
-      stakingVaultAddress,
-    }),
-    earnedAmountUsdQueryKey({
-      account,
-      chainId: mainnet.id,
-      stakingVaultAddress,
-    }),
-    poolDepositsQueryKey({ chainId: mainnet.id, stakingVaultAddress }),
-  ].forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
 };
 
 const watchReceivedToken = function ({ entry }: Params) {
@@ -243,12 +186,12 @@ export const depositListeners = function ({
   );
   emitter.on("stake-transaction-succeeded", function () {
     if (!entry.resumed) {
-      applyStake(params);
+      applyDepositStake(params);
     }
   });
   emitter.on("flow-succeeded", () => watchReceivedToken(params));
   onFlowSettled(emitter, function () {
     invalidateMint(params);
-    invalidateStake(params);
+    invalidateDepositStake(params);
   });
 };

@@ -1,0 +1,112 @@
+import { Drawer } from "components/base/drawer";
+import { DrawerLoader } from "components/base/drawer/drawerLoader";
+import { withdrawModeChanged } from "flows/earnWithdraw";
+import type { EarnWithdrawEntry } from "flows/meta";
+import {
+  getCurrentStepId,
+  getPrepareError,
+  getWithdrawStep,
+} from "flows/status";
+import { useCloseOnSuccess } from "hooks/useCloseOnSuccess";
+import { useFlowCommand } from "hooks/useFlowCommand";
+import { useNowTickingPast } from "hooks/useNowTickingPast";
+import {
+  cooldownUnitKeys,
+  getCooldownValues,
+  getNextChangeTime,
+} from "pages/earn/components/exitTickets/getCooldownTiming";
+import { useCooldownDuration } from "pages/earn/hooks/useCooldownDuration";
+import { useTotalWithdrawFees } from "pages/earn/hooks/useTotalWithdrawFees";
+import { Suspense, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { unixNowTimestamp } from "utils/date";
+import { lazyWithReload } from "utils/lazyWithReload";
+
+import { useFlowDrawer } from "./useFlowDrawer";
+
+const StakeWithdrawProgressDrawer = lazyWithReload(() =>
+  import("pages/earn/components/stakeForm/stakeWithdrawProgressDrawer").then(
+    (m) => ({ default: m.StakeWithdrawProgressDrawer }),
+  ),
+);
+
+type Props = { entry: EarnWithdrawEntry };
+
+const useCooldownCountdown = function (claimableAt: string | undefined) {
+  const { t } = useTranslation();
+  const now = useNowTickingPast(
+    claimableAt === undefined ? undefined : [claimableAt],
+    (at) => getNextChangeTime({ claimableAt: at, now: unixNowTimestamp() }),
+  );
+  if (claimableAt === undefined || Number(claimableAt) <= now) {
+    return { canClaim: claimableAt !== undefined, cooldownLeft: undefined };
+  }
+  const { count, unit } = getCooldownValues({ claimableAt, now });
+  return {
+    canClaim: false,
+    cooldownLeft: t(cooldownUnitKeys[unit], { count }),
+  };
+};
+
+export function EarnWithdrawFlowDrawer({ entry }: Props) {
+  const { flowId, meta } = entry;
+  const { t } = useTranslation();
+  const { failureDescription, notice, onClose, onRetry, snapshot } =
+    useFlowDrawer(entry);
+  const { mutate: continueFlow } = useFlowCommand("continue");
+  const { input, results } = snapshot;
+  const withdrawStep = getWithdrawStep(snapshot);
+  const { canClaim, cooldownLeft } = useCooldownCountdown(
+    results.cooldown?.claimableAt.toString(),
+  );
+  const isWaiting = snapshot.status === "waiting";
+  const [openedAtGate] = useState(isWaiting);
+  const { data: cooldownDays = meta.cooldownDays } = useCooldownDuration(
+    input.address,
+  );
+  const currentStepId = getCurrentStepId(snapshot);
+  const sendsWithdraw =
+    currentStepId === "request" || currentStepId === "withdraw";
+  const networkFee = useTotalWithdrawFees({
+    amount: sendsWithdraw ? meta.assets : 0n,
+    stakingVaultAddress: input.address,
+  });
+
+  useCloseOnSuccess({
+    onClose,
+    success: withdrawStep === "completed" || (isWaiting && !openedAtGate),
+  });
+
+  return (
+    <Drawer
+      onClose={onClose}
+      title={t("pages.earn.stake.withdraw-in-progress")}
+    >
+      <Suspense fallback={<DrawerLoader />}>
+        <StakeWithdrawProgressDrawer
+          amount={meta.amount}
+          assets={meta.assets}
+          canClaim={canClaim}
+          canInstantWithdraw={input.mode === "instant"}
+          cooldownDays={cooldownDays}
+          cooldownLeft={cooldownLeft}
+          failureDescription={
+            getPrepareError(snapshot)?.message === withdrawModeChanged
+              ? t("pages.earn.stake.withdraw-mode-changed")
+              : failureDescription
+          }
+          networkFee={sendsWithdraw ? networkFee : undefined}
+          notice={notice}
+          onClaim={
+            isWaiting && openedAtGate ? () => continueFlow(flowId) : undefined
+          }
+          onRetry={snapshot.status === "paused" ? onRetry : undefined}
+          peggedToken={meta.peggedToken}
+          shareToken={meta.shareToken}
+          stakingVaultAddress={input.address}
+          withdrawStep={withdrawStep}
+        />
+      </Suspense>
+    </Drawer>
+  );
+}

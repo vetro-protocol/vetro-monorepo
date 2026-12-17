@@ -67,7 +67,7 @@ The same actions are also available via `.extend()` factories (`earnPublicAction
 ## API
 
 - Public actions (reads), exported from `/actions`. `address` is the staking vault, except in `getPeriodFinish` and `getRewardRate`, where it is the vault's yield distributor:
-  - `getActiveRequestIds(client, { account, address })` — open withdraw request IDs for `account`.
+  - `getActiveRequestIds(client, { account, address, blockNumber? })` — open withdraw request IDs for `account`. Pass `blockNumber` to read at that block. Without it, the action reads the latest block.
   - `getClaimableRequests(client, { account, address })` — the claimable requests of `account`, as the tuple `[requestIds, assets]` of two parallel arrays.
   - `getCooldownDuration(client, { address })` — cooldown length in seconds.
   - `getCooldownEnabled(client, { address })` — whether the cooldown is enforced.

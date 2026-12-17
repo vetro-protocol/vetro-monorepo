@@ -1,23 +1,30 @@
 import { TEST_ADDRESS } from "@hemilabs/anvil-fork-setup/utils";
 import { type Page, expect } from "@playwright/test";
-import { sVusdAddress } from "@vetro-protocol/earn";
+import { sVetBtcAddress, sVusdAddress } from "@vetro-protocol/earn";
+import {
+  getActiveRequestIds,
+  getRequestDetails,
+} from "@vetro-protocol/earn/actions";
 import { gatewayAddresses } from "@vetro-protocol/gateway";
 import { getRedeemRequest } from "@vetro-protocol/gateway/actions";
-import { type Hex, maxUint256, parseUnits } from "viem";
+import { type Hex, isAddressEqual, maxUint256, parseUnits } from "viem";
 import { getBlock, getTransactionReceipt } from "viem/actions";
 import { approve, balanceOf } from "viem-erc20/actions";
 
 import { fastForwardTime } from "../scripts/fastForwardTime.ts";
 import { setRedeemDelay } from "../scripts/redeemDelay.ts";
 import { requestRedeem } from "../scripts/requestRedeem.ts";
+import { setCooldownEnabled } from "../scripts/setCooldownEnabled.ts";
 import { setDepositActive } from "../scripts/setDepositActive.ts";
 import { whitelistInstantRedeem } from "../scripts/whitelistInstantRedeem.ts";
+import type { ExitTicket } from "../src/pages/earn/types.ts";
 
 import {
   ANVIL_URL,
   createEthereumClient,
   createTestWalletClient,
 } from "./anvil";
+import { openVusdPoolDetails, requestWithdraw, stake } from "./earnSeed";
 import { test } from "./fixtures/wallet";
 import { getMainnetToken, waitForBalance } from "./helpers";
 import {
@@ -38,6 +45,11 @@ const SWAP_AMOUNT = parseUnits(SWAP_AMOUNT_DISPLAY, usdc.decimals);
 const REDEEM_AMOUNT_DISPLAY = "2";
 const REDEEM_AMOUNT = parseUnits(REDEEM_AMOUNT_DISPLAY, vusd.decimals);
 const CHAIN_TIMEOUT = 40_000;
+const vetBtc = getMainnetToken("vetBTC");
+const STAKE_DISPLAY = "5";
+const STAKE_AMOUNT = parseUnits(STAKE_DISPLAY, vusd.decimals);
+const UNSTAKE_DISPLAY = "3";
+const UNSTAKE_AMOUNT = parseUnits(UNSTAKE_DISPLAY, vusd.decimals);
 
 const publicClient = createEthereumClient();
 
@@ -734,4 +746,404 @@ test("a mint and stake continues to the stake with the drawer closed", async fun
     client: publicClient,
     token: sVusdAddress,
   }).toBeGreaterThan(sharesBefore);
+});
+
+const stakeDrawer = (page: Page) =>
+  page.getByRole("dialog", { name: "Deposit in progress" });
+
+const submitStake = async function (page: Page) {
+  await fillAmount(page, STAKE_DISPLAY);
+  const submitButton = page.getByRole("button", {
+    name: /approve and deposit/i,
+  });
+  await expect(submitButton).toBeEnabled({ timeout: 20_000 });
+  await submitButton.dispatchEvent("click");
+};
+
+const seedExitTickets = async function ({
+  page,
+  tickets,
+}: {
+  page: Page;
+  tickets: ExitTicket[];
+}) {
+  await page.route("**/variable-stake/exit-tickets/**", (route) =>
+    route.fulfill({ json: tickets }),
+  );
+};
+
+const toTicket = ({
+  claimableAt,
+  request,
+  stakingVaultAddress,
+}: {
+  claimableAt: string;
+  request: Awaited<ReturnType<typeof requestWithdraw>>;
+  stakingVaultAddress: Hex;
+}): ExitTicket => ({
+  assets: request.assets.toString(),
+  cancelTxHash: null,
+  claimableAt,
+  claimTxHash: null,
+  owner: TEST_ADDRESS,
+  requestId: request.requestId.toString(),
+  requestTxHash: request.requestTxHash,
+  shares: request.shares.toString(),
+  stakingVaultAddress,
+});
+
+test("close the stake drawer and reopen it from the counter", async function ({
+  page,
+  walletTxHashes,
+}) {
+  const sharesBefore = await readBalance(sVusdAddress);
+  await openVusdPoolDetails(page);
+  await pauseMining();
+  await submitStake(page);
+  await waitForSent(walletTxHashes, 1);
+  const drawer = stakeDrawer(page);
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await expect(drawer).toBeHidden();
+
+  await expect(counter(page, 1)).toBeVisible();
+  await reopenFromCounter(page);
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Retry" })).toBeHidden();
+
+  await resumeMining();
+  await expect(page.getByText("Stake deposit confirmed")).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(drawer).toBeHidden({ timeout: 15_000 });
+  await expect(anyCounter(page)).toBeHidden();
+  expect(walletTxHashes).toHaveLength(2);
+  await waitForBalance({
+    client: publicClient,
+    token: sVusdAddress,
+  }).toBeGreaterThan(sharesBefore);
+});
+
+test("a stake continues after a reload", async function ({
+  page,
+  walletTxHashes,
+}) {
+  const vusdBefore = await readBalance(vusd.address);
+  await openVusdPoolDetails(page);
+  await pauseMining();
+  await submitStake(page);
+  await waitForSent(walletTxHashes, 1);
+
+  await page.reload();
+  await expect(counter(page, 1)).toBeVisible({ timeout: 30_000 });
+
+  await mineBlock();
+  await waitForSent(walletTxHashes, 2);
+  await mineBlock();
+  await expect(page.getByText("Stake deposit confirmed")).toBeVisible({
+    timeout: CHAIN_TIMEOUT,
+  });
+  await expect(anyCounter(page)).toBeHidden();
+  expect(walletTxHashes).toHaveLength(2);
+  expect(await readBalance(vusd.address)).toBe(vusdBefore - STAKE_AMOUNT);
+});
+
+test("a rejected withdrawal request completes on Retry", async function ({
+  failTxAt,
+  page,
+  walletTxHashes,
+}) {
+  await stake({
+    assets: STAKE_AMOUNT,
+    token: vusd.address,
+    vaultAddress: sVusdAddress,
+  });
+  await setCooldownEnabled({ forkUrl: ANVIL_URL });
+  failTxAt.add(0);
+  await openVusdPoolDetails(page);
+  await page.getByRole("button", { exact: true, name: "Withdraw" }).click();
+  await fillAmount(page, UNSTAKE_DISPLAY);
+  const submitButton = page
+    .locator("form")
+    .getByRole("button", { name: "Request withdrawal" });
+  await expect(submitButton).toBeEnabled({ timeout: 20_000 });
+  await submitButton.dispatchEvent("click");
+
+  await page
+    .getByRole("dialog", { name: "Withdrawal in progress" })
+    .getByRole("button", { name: "Retry" })
+    .click({ timeout: CHAIN_TIMEOUT });
+  await expect(page.getByText("Withdrawal request confirmed")).toBeVisible({
+    timeout: CHAIN_TIMEOUT,
+  });
+  expect(walletTxHashes).toHaveLength(1);
+  const receipt = await getTransactionReceipt(publicClient, {
+    hash: walletTxHashes[0],
+  });
+  expect(receipt.status).toBe("success");
+  expect(
+    await getActiveRequestIds(publicClient, {
+      account: TEST_ADDRESS,
+      address: sVusdAddress,
+    }),
+  ).toHaveLength(1);
+});
+
+const withdrawDrawer = (page: Page) =>
+  page.getByRole("dialog", { name: "Withdrawal in progress" });
+
+test("a withdrawal waits for its cooldown, and continues from the wallet drawer after a reload", async function ({
+  page,
+  walletTxHashes,
+}) {
+  await stake({
+    assets: STAKE_AMOUNT,
+    token: vusd.address,
+    vaultAddress: sVusdAddress,
+  });
+  await setCooldownEnabled({ forkUrl: ANVIL_URL });
+  await openVusdPoolDetails(page);
+  await page.getByRole("button", { exact: true, name: "Withdraw" }).click();
+  await fillAmount(page, UNSTAKE_DISPLAY);
+  const submitButton = page
+    .locator("form")
+    .getByRole("button", { name: "Request withdrawal" });
+  await expect(submitButton).toBeEnabled({ timeout: 20_000 });
+  await submitButton.dispatchEvent("click");
+  await expect(page.getByText("Withdrawal request confirmed")).toBeVisible({
+    timeout: CHAIN_TIMEOUT,
+  });
+  await expect(withdrawDrawer(page)).toBeHidden({ timeout: 15_000 });
+  // A flow that waits for days is not a transaction in progress.
+  await expect(anyCounter(page)).toBeHidden();
+
+  const [requestId] = await getActiveRequestIds(publicClient, {
+    account: TEST_ADDRESS,
+    address: sVusdAddress,
+  });
+  const { claimableAt } = await getRequestDetails(publicClient, {
+    address: sVusdAddress,
+    requestId: requestId!,
+  });
+  const { timestamp: chainNow } = await getBlock(publicClient);
+  const newTimestamp = await fastForwardTime({
+    forkUrl: ANVIL_URL,
+    seconds: Number(claimableAt - chainNow),
+  });
+  await page.clock.setFixedTime(Number(newTimestamp) * 1000);
+  await page.reload();
+  await expect(walletButton(page)).toBeVisible({ timeout: 30_000 });
+
+  await walletButton(page).click();
+  await page
+    .getByRole("dialog", { name: "Wallet" })
+    .getByRole("button", { name: /ready to withdraw/ })
+    .click({ timeout: 30_000 });
+  const drawer = withdrawDrawer(page);
+  await drawer
+    .getByRole("button", { exact: true, name: "Withdraw" })
+    .click({ timeout: 20_000 });
+
+  await expect(page.getByText("Withdrawal complete")).toBeVisible({
+    timeout: CHAIN_TIMEOUT,
+  });
+  await expect(drawer).toBeHidden({ timeout: 15_000 });
+  expect(walletTxHashes).toHaveLength(2);
+  expect(
+    await getActiveRequestIds(publicClient, {
+      account: TEST_ADDRESS,
+      address: sVusdAddress,
+    }),
+  ).toEqual([]);
+});
+
+test("a ticket with no saved flow starts its withdrawal at the claim", async function ({
+  page,
+  walletTxHashes,
+}) {
+  await stake({
+    assets: STAKE_AMOUNT,
+    token: vusd.address,
+    vaultAddress: sVusdAddress,
+  });
+  await setCooldownEnabled({ forkUrl: ANVIL_URL });
+  const request = await requestWithdraw({
+    assets: UNSTAKE_AMOUNT,
+    vaultAddress: sVusdAddress,
+  });
+  const { timestamp: chainNow } = await getBlock(publicClient);
+  await fastForwardTime({
+    forkUrl: ANVIL_URL,
+    seconds: Number(request.claimableAt - chainNow),
+  });
+  await seedExitTickets({
+    page,
+    tickets: [
+      toTicket({
+        claimableAt: "1",
+        request,
+        stakingVaultAddress: sVusdAddress,
+      }),
+    ],
+  });
+  await page.goto("/earn");
+  await expect(walletButton(page)).toBeVisible({ timeout: 30_000 });
+
+  await page
+    .locator("#exit-tickets")
+    .getByRole("button", { exact: true, name: "Withdraw" })
+    .click({ timeout: 20_000 });
+  await expect(withdrawDrawer(page)).toBeVisible();
+  await expect(page.getByText("Withdrawal complete")).toBeVisible({
+    timeout: CHAIN_TIMEOUT,
+  });
+  expect(walletTxHashes).toHaveLength(1);
+  expect(
+    await getActiveRequestIds(publicClient, {
+      account: TEST_ADDRESS,
+      address: sVusdAddress,
+    }),
+  ).toEqual([]);
+});
+
+test("a rejected delete shows the failure in the modal, and Retry completes it", async function ({
+  failTxAt,
+  page,
+  walletTxHashes,
+}) {
+  await stake({
+    assets: STAKE_AMOUNT,
+    token: vusd.address,
+    vaultAddress: sVusdAddress,
+  });
+  await setCooldownEnabled({ forkUrl: ANVIL_URL });
+  const request = await requestWithdraw({
+    assets: UNSTAKE_AMOUNT,
+    vaultAddress: sVusdAddress,
+  });
+  await seedExitTickets({
+    page,
+    tickets: [
+      toTicket({
+        claimableAt: request.claimableAt.toString(),
+        request,
+        stakingVaultAddress: sVusdAddress,
+      }),
+    ],
+  });
+  failTxAt.add(0);
+  await page.goto("/earn");
+  await expect(walletButton(page)).toBeVisible({ timeout: 30_000 });
+
+  await page
+    .locator("#exit-tickets")
+    .getByRole("button", { name: "Delete exit ticket" })
+    .click({ timeout: 20_000 });
+  const modal = page.getByRole("dialog", { name: "Delete exit ticket" });
+  await modal.getByRole("button", { exact: true, name: "Delete" }).click();
+
+  await expect(
+    modal.getByText(
+      "The exit ticket was not deleted. Your funds are still in cooldown.",
+    ),
+  ).toBeVisible({ timeout: CHAIN_TIMEOUT });
+  await modal.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("Exit ticket deleted")).toBeVisible({
+    timeout: CHAIN_TIMEOUT,
+  });
+  await expect(modal).toBeHidden();
+  expect(walletTxHashes).toHaveLength(1);
+  expect(
+    await getActiveRequestIds(publicClient, {
+      account: TEST_ADDRESS,
+      address: sVusdAddress,
+    }),
+  ).toEqual([]);
+});
+
+test("withdraw all with the second vault rejected completes on Retry with one more transaction", async function ({
+  failTxAt,
+  page,
+  walletTxHashes,
+}) {
+  await stake({
+    assets: STAKE_AMOUNT,
+    token: vusd.address,
+    vaultAddress: sVusdAddress,
+  });
+  await stake({
+    assets: parseUnits("2", vetBtc.decimals),
+    token: vetBtc.address,
+    vaultAddress: sVetBtcAddress,
+  });
+  await setCooldownEnabled({ forkUrl: ANVIL_URL, vaultAddress: sVusdAddress });
+  await setCooldownEnabled({
+    forkUrl: ANVIL_URL,
+    vaultAddress: sVetBtcAddress,
+  });
+  const vusdRequest = await requestWithdraw({
+    assets: UNSTAKE_AMOUNT,
+    vaultAddress: sVusdAddress,
+  });
+  const vetBtcRequest = await requestWithdraw({
+    assets: parseUnits("1", vetBtc.decimals),
+    vaultAddress: sVetBtcAddress,
+  });
+  const { timestamp: chainNow } = await getBlock(publicClient);
+  const latestClaimableAt =
+    vusdRequest.claimableAt > vetBtcRequest.claimableAt
+      ? vusdRequest.claimableAt
+      : vetBtcRequest.claimableAt;
+  await fastForwardTime({
+    forkUrl: ANVIL_URL,
+    seconds: Number(latestClaimableAt - chainNow),
+  });
+  await seedExitTickets({
+    page,
+    tickets: [
+      toTicket({
+        claimableAt: "1",
+        request: vusdRequest,
+        stakingVaultAddress: sVusdAddress,
+      }),
+      toTicket({
+        claimableAt: "1",
+        request: vetBtcRequest,
+        stakingVaultAddress: sVetBtcAddress,
+      }),
+    ],
+  });
+  failTxAt.add(1);
+  await page.goto("/earn");
+  await expect(walletButton(page)).toBeVisible({ timeout: 30_000 });
+
+  const withdrawAllButton = page
+    .locator("#exit-tickets")
+    .getByRole("button", { name: /withdraw all/i });
+  await expect(withdrawAllButton).toBeEnabled({ timeout: 20_000 });
+  await withdrawAllButton.click();
+
+  await page
+    .getByRole("dialog", { name: "Withdrawing all exit tickets" })
+    .getByRole("button", { name: "Retry" })
+    .click({ timeout: CHAIN_TIMEOUT });
+  await expect(page.getByText("All exit tickets withdrawn")).toBeVisible({
+    timeout: CHAIN_TIMEOUT,
+  });
+  expect(walletTxHashes).toHaveLength(2);
+  const receipts = await Promise.all(
+    walletTxHashes.map((hash) => getTransactionReceipt(publicClient, { hash })),
+  );
+  expect(
+    receipts.map(({ to }, index) =>
+      isAddressEqual(to!, [sVusdAddress, sVetBtcAddress][index]),
+    ),
+  ).toEqual([true, true]);
+  for (const address of [sVusdAddress, sVetBtcAddress]) {
+    expect(
+      await getActiveRequestIds(publicClient, {
+        account: TEST_ADDRESS,
+        address,
+      }),
+    ).toEqual([]);
+  }
 });

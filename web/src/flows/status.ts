@@ -2,7 +2,7 @@ import type { FlowSnapshot, StepStatus, Visit } from "@vetro-protocol/tx-flow";
 import type { RedeemEntry } from "flows/meta";
 import type { DepositStep } from "pages/earn/components/earnForm/stakeFormReducer";
 import { getReceivedAmount } from "utils/receipt";
-import type { Address } from "viem";
+import type { Address, TransactionReceipt } from "viem";
 
 const failures: StepStatus[] = [
   "cancelled",
@@ -29,10 +29,34 @@ const isFailure = (status: StepStatus) => failures.includes(status);
 export const findVisit = (snapshot: FlowSnapshot, stepId: string) =>
   snapshot.path.findLast((visit) => visit.stepId === stepId);
 
+export const getVisitNumber = (visit: Visit) =>
+  Number(visit.key.slice(visit.key.lastIndexOf("#") + 1));
+
+export const findReceiptVisitNumber = function ({
+  receipt,
+  snapshot,
+  stepId,
+}: {
+  receipt: TransactionReceipt;
+  snapshot: FlowSnapshot;
+  stepId: string;
+}) {
+  const visit = snapshot.path.find(
+    ({ state, stepId: id }) =>
+      id === stepId &&
+      "receipt" in state &&
+      state.receipt.transactionHash === receipt.transactionHash,
+  );
+  return visit && getVisitNumber(visit);
+};
+
 const getCurrentVisit = (snapshot: FlowSnapshot) =>
   snapshot.status === "succeeded"
     ? snapshot.path.at(-1)
     : snapshot.path.find((visit) => visit.key === snapshot.current);
+
+export const getCurrentStepId = (snapshot: FlowSnapshot) =>
+  getCurrentVisit(snapshot)?.stepId;
 
 export const getReceivedOutput = function ({
   receiver,
@@ -65,8 +89,17 @@ export const getRedeemOutput = (
     token: snapshot.input.tokenOut,
   }) ?? snapshot.results.redeem?.preview;
 
+export const getVisitsAfterGate = function (snapshot: FlowSnapshot) {
+  const gate = snapshot.path.findLastIndex(
+    (visit) => visit.kind === "gate" && visit.state.status === "completed",
+  );
+  return snapshot.path.slice(gate + 1);
+};
+
 export const hasOnChainProgress = (snapshot: FlowSnapshot) =>
-  snapshot.path.some((visit) => progress.includes(visit.state.status));
+  getVisitsAfterGate(snapshot).some((visit) =>
+    progress.includes(visit.state.status),
+  );
 
 const slowAfterMs = 60_000;
 
@@ -88,6 +121,16 @@ export const isSlow = function ({
 }) {
   const slowAt = getSlowAt(snapshot);
   return slowAt !== undefined && now >= slowAt;
+};
+
+export const getPrepareError = function (snapshot: FlowSnapshot) {
+  const state = getCurrentVisit(snapshot)?.state;
+  return snapshot.status === "paused" &&
+    state?.status === "failed" &&
+    "phase" in state &&
+    state.phase === "prepare"
+    ? state.error
+    : undefined;
 };
 
 export const getFailureKind = function (snapshot: FlowSnapshot) {
@@ -318,3 +361,51 @@ export const getStakeDisplay = function (
           : needsApproval,
   };
 };
+
+const withdrawStepNames = {
+  claim: { failed: "claim-failed", idle: "claim-ready", pending: "claiming" },
+  request: { failed: "request-failed", idle: "idle", pending: "requesting" },
+  withdraw: { failed: "failed", idle: "idle", pending: "withdrawing" },
+} as const;
+
+export const getWithdrawStep = function (snapshot: FlowSnapshot) {
+  if (snapshot.status === "succeeded") {
+    return "completed";
+  }
+  const visit = getCurrentVisit(snapshot);
+  if (!visit) {
+    return "idle";
+  }
+  const { status } = visit.state;
+  if (visit.stepId === "cooldown") {
+    return isFailure(status) ? "cooldown-failed" : "cooldown";
+  }
+  const names =
+    visit.stepId === "claim" || visit.stepId === "withdraw"
+      ? withdrawStepNames[visit.stepId]
+      : withdrawStepNames.request;
+  if (isFailure(status)) {
+    return names.failed;
+  }
+  return status === "pending" ? names.pending : names.idle;
+};
+
+export type WithdrawStep = ReturnType<typeof getWithdrawStep>;
+
+const getVaultStatus = function (status: StepStatus) {
+  if (status === "succeeded") {
+    return "completed";
+  }
+  if (status === "pending") {
+    return "claiming";
+  }
+  return isFailure(status) ? "failed" : "pending";
+};
+
+export const getClaimVaultStatuses = (snapshot: FlowSnapshot, count: number) =>
+  Array.from({ length: count }, function (_, index) {
+    const visit = snapshot.path.find(
+      (item) => item.stepId === "claim" && getVisitNumber(item) === index,
+    );
+    return visit ? getVaultStatus(visit.state.status) : "pending";
+  });

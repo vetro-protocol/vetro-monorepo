@@ -2,13 +2,12 @@ import { useMutation } from "@tanstack/react-query";
 import { waitForOutcome } from "@vetro-protocol/tx-flow";
 import { getFlow, sendFlowCommand } from "stores/flowStore";
 
-// TODO: extend with "continue" command for the bridge delivery gate.
-export const useFlowCommand = () =>
+export const useFlowCommand = (type: "continue" | "retry" = "retry") =>
   useMutation({
     async mutationFn(flowId: string) {
       const flow = getFlow(flowId);
-      if (!flow || !sendFlowCommand(flowId, { type: "retry" })) {
-        throw new Error(`Flow ${flowId} cannot retry`);
+      if (!flow || !sendFlowCommand(flowId, { type })) {
+        throw new Error(`Flow ${flowId} cannot ${type}`);
       }
       return waitForOutcome(flow);
     },

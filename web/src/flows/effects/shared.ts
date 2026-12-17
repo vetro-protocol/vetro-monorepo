@@ -6,6 +6,7 @@ import type {
   FlowEvents,
   RunningFlow,
 } from "@vetro-protocol/tx-flow";
+import type { ToastContent } from "components/base/toast";
 import type { FlowEntry } from "flows/meta";
 import { redeemRequestQueryKey } from "hooks/useGetRedeemRequest";
 import { redeemRequestsQueryKey } from "hooks/useGetRedeemRequests";
@@ -19,10 +20,18 @@ type ResultsOf<Entry extends FlowEntry> = Required<
   ReturnType<Entry["flow"]["getSnapshot"]>["results"]
 >;
 
+export type RemoveClosedWithdrawals = (params: {
+  account: Address;
+  address: Address;
+  requestIds: bigint[];
+}) => void;
+
 export type FlowListenerParams<Entry extends FlowEntry> = {
   emitter: FlowEmitter<FlowEvents<ResultsOf<Entry>>>;
   entry: Entry;
   queryClient: QueryClient;
+  removeClosedWithdrawals: RemoveClosedWithdrawals;
+  showToast: (toast: ToastContent) => void;
 };
 
 export const addToBalance = (delta: bigint) => (old: bigint | undefined) =>
@@ -61,7 +70,8 @@ export const getRedeemRequestKeys = ({
 export const onFlowSettled = function (
   emitter: {
     on: (
-      event: "flow-abandoned" | "flow-paused" | "flow-succeeded",
+      event:
+        "flow-abandoned" | "flow-paused" | "flow-succeeded" | "flow-waiting",
       listener: () => void,
     ) => unknown;
   },
@@ -70,6 +80,21 @@ export const onFlowSettled = function (
   emitter.on("flow-abandoned", listener);
   emitter.on("flow-paused", listener);
   emitter.on("flow-succeeded", listener);
+  emitter.on("flow-waiting", listener);
+};
+
+export const onAttemptSent = function (
+  emitter: {
+    on: (
+      event: "flow-paused" | "flow-succeeded" | "flow-waiting",
+      listener: () => void,
+    ) => unknown;
+  },
+  listener: () => void,
+) {
+  emitter.on("flow-paused", listener);
+  emitter.on("flow-succeeded", listener);
+  emitter.on("flow-waiting", listener);
 };
 
 export const trackNativeBalance = function ({

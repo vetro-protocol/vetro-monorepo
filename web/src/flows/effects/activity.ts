@@ -6,7 +6,7 @@ import { addActivity, updateActivity } from "stores/activityStore";
 import { unixNowTimestamp } from "utils/date";
 import type { Address, Hash, TransactionReceipt } from "viem";
 
-import { getReceivedTexts } from "./receivedTexts";
+import { getPendingText, getReceivedTexts } from "./receivedTexts";
 
 type LooseEmitter = {
   on: (event: string, listener: (...args: never[]) => void) => LooseEmitter;
@@ -20,12 +20,14 @@ const trackActivity = function ({
   account,
   activity,
   flow,
+  getSignedText,
   getText,
   stepId,
 }: {
   account: Address;
   activity: TrackedStep["activity"];
   flow: RunningFlow;
+  getSignedText: () => string | undefined;
   getText: (receipt: TransactionReceipt) => string | undefined;
   stepId: string;
 }) {
@@ -49,7 +51,7 @@ const trackActivity = function ({
         date: unixNowTimestamp(),
         page: activity.page,
         status: "pending",
-        text: activity.text,
+        text: getSignedText() ?? activity.text,
         title: activity.title,
         txHash: signed,
       });
@@ -100,6 +102,7 @@ export const trackSteps = function ({
       account,
       activity,
       flow,
+      getSignedText: () => getPendingText({ entry, stepId }),
       getText: (receipt) => getTexts(receipt)?.text,
       stepId,
     });

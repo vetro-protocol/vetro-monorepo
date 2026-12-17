@@ -5,9 +5,17 @@ import type { FlowEntry } from "flows/meta";
 import { trackSteps } from "./activity";
 import { cancelRedeemRequestListeners } from "./cancelRedeemRequest";
 import { depositListeners } from "./deposit";
+import { earnCancelWithdrawListeners } from "./earnCancelWithdraw";
+import { earnClaimAllListeners } from "./earnClaimAll";
+import { earnDepositListeners } from "./earnDeposit";
+import { earnWithdrawListeners } from "./earnWithdraw";
 import { redeemListeners } from "./redeem";
 import { requestRedeemListeners } from "./requestRedeem";
-import { type FlowListenerParams, trackNativeBalance } from "./shared";
+import {
+  type FlowListenerParams,
+  type RemoveClosedWithdrawals,
+  trackNativeBalance,
+} from "./shared";
 
 type FlowType = FlowEntry["meta"]["type"];
 
@@ -16,6 +24,10 @@ const listenersByType: {
     params: FlowListenerParams<Extract<FlowEntry, { meta: { type: Type } }>>,
   ) => void;
 } = {
+  "earn.cancel-withdraw": earnCancelWithdrawListeners,
+  "earn.claim-all": earnClaimAllListeners,
+  "earn.deposit": earnDepositListeners,
+  "earn.withdraw": earnWithdrawListeners,
   "gateway.cancel-redeem-request": cancelRedeemRequestListeners,
   "gateway.deposit": depositListeners,
   "gateway.redeem": redeemListeners,
@@ -25,10 +37,12 @@ const listenersByType: {
 export const listenToFlow = function ({
   entry,
   queryClient,
+  removeClosedWithdrawals,
   showToast,
 }: {
   entry: FlowEntry;
   queryClient: QueryClient;
+  removeClosedWithdrawals: RemoveClosedWithdrawals;
   showToast: (toast: ToastContent) => void;
 }) {
   trackNativeBalance({ entry, queryClient });
@@ -37,5 +51,11 @@ export const listenToFlow = function ({
   const listeners = listenersByType[entry.meta.type] as (
     params: FlowListenerParams<FlowEntry>,
   ) => void;
-  listeners({ emitter: entry.flow, entry, queryClient });
+  listeners({
+    emitter: entry.flow,
+    entry,
+    queryClient,
+    removeClosedWithdrawals,
+    showToast,
+  });
 };
