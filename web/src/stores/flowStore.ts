@@ -265,7 +265,9 @@ const abandonReplaced = function ({
       const snapshot = entry.flow.getSnapshot();
       return (
         (getRelease(snapshot) === "abandon" && replaces(entry)) ||
-        (snapshot.status === "paused" && supersedes(entry))
+        (snapshot.status === "paused" &&
+          snapshot.retry !== "recheck" &&
+          supersedes(entry))
       );
     })
     .forEach(function (entry) {

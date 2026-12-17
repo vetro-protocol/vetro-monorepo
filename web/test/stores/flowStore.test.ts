@@ -504,6 +504,32 @@ describe("flowStore", function () {
     ]);
   });
 
+  it("keeps a paused flow whose lost transaction the new flow supersedes", function () {
+    const first = start(false);
+    const paused = lastFlow();
+    paused.push(
+      {
+        ...createSnapshot({
+          flowId: first,
+          state: {
+            error: new Error("lost"),
+            hash: pendingState.hash,
+            status: "lost",
+          },
+          status: "paused",
+        }),
+        retry: "recheck",
+      } as FlowSnapshot,
+      { from: "running", kind: "flow", to: "paused" },
+    );
+    const flowId = startSuperseding(() => true);
+    expect(paused.sent).toEqual([]);
+    expect(store.getFlowState().entries.map((entry) => entry.flowId)).toEqual([
+      first,
+      flowId,
+    ]);
+  });
+
   it("keeps a running flow that the new flow supersedes", function () {
     const running = start(false);
     const flowId = startSuperseding(() => true);
