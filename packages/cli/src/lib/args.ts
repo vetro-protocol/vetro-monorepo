@@ -28,6 +28,9 @@ function parseNonZeroAddress(value: string, label: string) {
   return address;
 }
 
+export const parseAccount = (value: string) =>
+  parseNonZeroAddress(value, "Account");
+
 export const parseOnBehalf = (value: string) =>
   parseNonZeroAddress(value, "On-behalf address");
 

@@ -8,7 +8,7 @@ import { type Address, isAddressEqual } from "viem";
 import { getBlock } from "viem/actions";
 
 import {
-  parseAddress,
+  parseAccount,
   parseReceiver,
   parseRequestIds,
 } from "../../../lib/args.ts";
@@ -28,7 +28,7 @@ export function register(variableYield: Command) {
       "--token <token>",
       "Pegged token or its share token, by symbol or address",
     )
-    .requiredOption("--account <addr>", "Exit ticket owner", parseAddress)
+    .requiredOption("--account <addr>", "Exit ticket owner", parseAccount)
     .requiredOption(
       "--receiver <addr>",
       "Address receiving the pegged token",

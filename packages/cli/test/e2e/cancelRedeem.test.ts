@@ -1,5 +1,5 @@
 import { gatewayAbi, gatewayAddresses } from "@vetro-protocol/gateway";
-import { encodeFunctionData } from "viem";
+import { encodeFunctionData, zeroAddress } from "viem";
 import { describe, expect, inject, it } from "vitest";
 
 import {
@@ -65,6 +65,22 @@ describe("swap cancel-redeem", function () {
     );
     expect(exitCode).toBe(1);
     expect(stderr).toContain('Invalid address: "notanaddress"');
+  });
+
+  it("rejects the zero address as --account, also with --skip-state-checks", async function () {
+    const { exitCode, stderr } = await runCliRaw(
+      cancelRedeemOnFork([
+        "--account",
+        zeroAddress,
+        "--gateway",
+        gateway,
+        "--skip-state-checks",
+      ]),
+    );
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain(
+      `Account cannot be the zero address: "${zeroAddress}"`,
+    );
   });
 
   it("rejects a missing --account", async function () {

@@ -6,7 +6,7 @@ import {
 import { type Command } from "commander";
 import { type Address } from "viem";
 
-import { parseAddress, parseTokenAmount } from "../../../lib/args.ts";
+import { parseAccount, parseTokenAmount } from "../../../lib/args.ts";
 import { type GlobalOptions, createVetroClient } from "../../../lib/client.ts";
 import { printTransactionRequest } from "../../../lib/output.ts";
 import { skipStateChecksOption } from "../../../lib/stateChecks.ts";
@@ -32,7 +32,7 @@ export function register(variableYield: Command) {
     .requiredOption(
       "--account <addr>",
       "Share token owner, normally the signer",
-      parseAddress,
+      parseAccount,
     )
     .addOption(skipStateChecksOption())
     .action(async function (

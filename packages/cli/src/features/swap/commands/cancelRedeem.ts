@@ -5,7 +5,7 @@ import {
 import { type Command } from "commander";
 import { type Address } from "viem";
 
-import { parseAddress, parseGateway } from "../../../lib/args.ts";
+import { parseAccount, parseGateway } from "../../../lib/args.ts";
 import { type GlobalOptions, createVetroClient } from "../../../lib/client.ts";
 import { printTransactionRequest } from "../../../lib/output.ts";
 import { skipStateChecksOption } from "../../../lib/stateChecks.ts";
@@ -19,7 +19,7 @@ export function register(swap: Command) {
     .requiredOption(
       "--account <addr>",
       "Address that owns the request",
-      parseAddress,
+      parseAccount,
     )
     .requiredOption("--gateway <addr>", "Gateway address", parseGateway)
     .addOption(skipStateChecksOption())

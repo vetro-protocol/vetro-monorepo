@@ -12,6 +12,7 @@ import {
   numberToHex,
   parseEventLogs,
   parseUnits,
+  zeroAddress,
 } from "viem";
 import {
   getBlock,
@@ -408,6 +409,24 @@ describe("variable-yield unstake", function () {
     );
     expect(exitCode).toBe(1);
     expect(stderr).toContain('Invalid address: "notanaddress"');
+  });
+
+  it("rejects the zero address as --account, also with --skip-state-checks", async function () {
+    const { exitCode, stderr } = await runCliRaw(
+      unstakeOnFork([
+        "--token",
+        vusd.symbol,
+        "--amount",
+        amount,
+        "--account",
+        zeroAddress,
+        "--skip-state-checks",
+      ]),
+    );
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain(
+      `Account cannot be the zero address: "${zeroAddress}"`,
+    );
   });
 
   it.for([

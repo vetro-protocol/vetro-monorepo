@@ -15,6 +15,7 @@ import {
   numberToHex,
   parseEventLogs,
   parseUnits,
+  zeroAddress,
 } from "viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { getBlock, getChainId, revert, snapshot } from "viem/actions";
@@ -468,6 +469,18 @@ describe("variable-yield claim-all", function () {
     );
     expect(exitCode).toBe(1);
     expect(stderr).toContain('Invalid address: "notanaddress"');
+  });
+
+  it("rejects the zero address as --account, also with --skip-state-checks", async function () {
+    const { exitCode, stderr } = await runCliRaw([
+      ...claimAllArgs({ account: zeroAddress }),
+      ...requestIdArgs([1n]),
+      "--skip-state-checks",
+    ]);
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain(
+      `Account cannot be the zero address: "${zeroAddress}"`,
+    );
   });
 
   it("rejects an invalid --receiver", async function () {

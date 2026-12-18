@@ -3,7 +3,7 @@ import { type Command } from "commander";
 import { type Address } from "viem";
 
 import {
-  parseAddress,
+  parseAccount,
   parseReceiver,
   parseTokenAmount,
 } from "../../../lib/args.ts";
@@ -33,7 +33,7 @@ export function register(variableYield: Command) {
     .requiredOption(
       "--account <addr>",
       "Share token owner, normally the signer",
-      parseAddress,
+      parseAccount,
     )
     .requiredOption(
       "--receiver <addr>",
