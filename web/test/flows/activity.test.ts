@@ -289,3 +289,59 @@ describe("trackSteps: received amount", function () {
     expect(showToast).toHaveBeenCalledExactlyOnceWith(storedToast);
   });
 });
+
+describe("trackSteps: claim of several vaults", function () {
+  const vault = "0x0000000000000000000000000000000000000006";
+  const otherVault = "0x0000000000000000000000000000000000000007";
+  const claimText = (amount: string, symbol: string) =>
+    `pages.earn.activity.claim-withdraw-text ${JSON.stringify({ amount, symbol })}`;
+
+  it("adds one activity for each vault, with the text of that vault, also when the receipt is not sent to the vault", function () {
+    const path: { key: string; state: object; stepId: string }[] = [];
+    const { emit } = track(
+      [{ activity: { ...activity, page: "earn" }, stepId: "claim" }],
+      path as never,
+      {
+        meta: {
+          source: "all",
+          type: "earn.claim-all",
+          vaults: [
+            {
+              amount: 15n * 10n ** 17n,
+              peggedToken: { decimals: 18, symbol: "VUSD" },
+              stakingVaultAddress: vault,
+            },
+            {
+              amount: 25n * 10n ** 6n,
+              peggedToken: { decimals: 8, symbol: "vetBTC" },
+              stakingVaultAddress: otherVault,
+            },
+          ],
+        },
+      },
+    );
+    path.push({
+      key: "claim#0",
+      state: { status: "signing" },
+      stepId: "claim",
+    });
+    emit("user-signed-claim", hashA);
+    const claimReceipt = { logs: [], to: account, transactionHash: hashA };
+    path[0].state = { receipt: claimReceipt, status: "succeeded" };
+    emit("claim-transaction-succeeded", claimReceipt);
+    path.push({
+      key: "claim#1",
+      state: { status: "signing" },
+      stepId: "claim",
+    });
+    emit("user-signed-claim", hashB);
+    expect(
+      vi.mocked(addActivity).mock.calls.map(([, item]) => item.text),
+    ).toEqual([claimText("1.5", "VUSD"), claimText("0.25", "vetBTC")]);
+    expect(updateActivity).toHaveBeenCalledExactlyOnceWith({
+      address: account,
+      txHash: hashA,
+      updates: { status: "completed", text: claimText("1.5", "VUSD") },
+    });
+  });
+});

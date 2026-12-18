@@ -54,6 +54,21 @@ vi.mock("../../../packages/tx-flow/src/engine.ts", () => ({
 
 vi.mock("../../src/flows/effects", () => ({ listenToFlow: vi.fn() }));
 
+const chainReads = vi.hoisted(() => ({
+  getActiveRequestIds: vi.fn(),
+  getBlockNumber: vi.fn(),
+}));
+
+vi.mock("viem/actions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getBlockNumber: chainReads.getBlockNumber,
+}));
+
+vi.mock("@vetro-protocol/earn/actions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getActiveRequestIds: chainReads.getActiveRequestIds,
+}));
+
 let listenToFlow: typeof import("../../src/flows/effects").listenToFlow;
 let store: typeof import("../../src/stores/flowStore");
 
@@ -162,6 +177,19 @@ const startReplacing = (replaces: (entry: FlowEntry) => boolean) =>
     meta,
     publicClient: {} as Client,
     replaces,
+    type: "gateway.cancel-redeem-request",
+    walletClient: {
+      account: { address: account },
+      chain: { id: 1 },
+    } as unknown as WalletClient,
+  }).flowId;
+
+const startSuperseding = (supersedes: (entry: FlowEntry) => boolean) =>
+  store.startFlow({
+    input: {} as never,
+    meta,
+    publicClient: {} as Client,
+    supersedes,
     type: "gateway.cancel-redeem-request",
     walletClient: {
       account: { address: account },
@@ -461,6 +489,73 @@ describe("flowStore", function () {
     ]);
   });
 
+  it("abandons a paused flow with on-chain progress that the new flow supersedes", function () {
+    start(false);
+    const paused = lastFlow();
+    pause(paused, {
+      error: new Error("lost"),
+      hash: pendingState.hash,
+      status: "lost",
+    });
+    const flowId = startSuperseding(() => true);
+    expect(paused.sent).toEqual([{ type: "abandon" }]);
+    expect(store.getFlowState().entries.map((entry) => entry.flowId)).toEqual([
+      flowId,
+    ]);
+  });
+
+  it("keeps a paused flow whose lost transaction the new flow supersedes", function () {
+    const first = start(false);
+    const paused = lastFlow();
+    paused.push(
+      {
+        ...createSnapshot({
+          flowId: first,
+          state: {
+            error: new Error("lost"),
+            hash: pendingState.hash,
+            status: "lost",
+          },
+          status: "paused",
+        }),
+        retry: "recheck",
+      } as FlowSnapshot,
+      { from: "running", kind: "flow", to: "paused" },
+    );
+    const flowId = startSuperseding(() => true);
+    expect(paused.sent).toEqual([]);
+    expect(store.getFlowState().entries.map((entry) => entry.flowId)).toEqual([
+      first,
+      flowId,
+    ]);
+  });
+
+  it("keeps a running flow that the new flow supersedes", function () {
+    const running = start(false);
+    const flowId = startSuperseding(() => true);
+    expect(created.flows[0]!.sent).toEqual([]);
+    expect(store.getFlowState().entries.map((entry) => entry.flowId)).toEqual([
+      running,
+      flowId,
+    ]);
+  });
+
+  it("keeps a paused flow with on-chain progress that the new flow does not supersede", function () {
+    const first = start(false);
+    const paused = lastFlow();
+    pause(paused, {
+      error: new Error("lost"),
+      hash: pendingState.hash,
+      status: "lost",
+    });
+    const flowId = startSuperseding(() => false);
+    expect(paused.sent).toEqual([]);
+    expect(store.getFlowState().entries.map((entry) => entry.flowId)).toEqual([
+      first,
+      flowId,
+    ]);
+  });
+
   it("keeps a paused flow that the new flow does not replace", function () {
     const first = start(false);
     const paused = lastFlow();
@@ -473,12 +568,15 @@ describe("flowStore", function () {
     ]);
   });
 
-  it("sends retry to the flow", function () {
-    const flowId = start();
-    expect(store.sendFlowCommand(flowId, { type: "retry" })).toBe(true);
-    expect(lastFlow().sent).toEqual([{ type: "retry" }]);
-    expect(store.sendFlowCommand("unknown", { type: "retry" })).toBe(false);
-  });
+  it.each<"continue" | "retry">(["continue", "retry"])(
+    "sends %s to the flow",
+    function (type) {
+      const flowId = start();
+      expect(store.sendFlowCommand(flowId, { type })).toBe(true);
+      expect(lastFlow().sent).toEqual([{ type }]);
+      expect(store.sendFlowCommand("unknown", { type })).toBe(false);
+    },
+  );
 
   it("selects the active flows of the account, oldest first", function () {
     start(false);
@@ -532,6 +630,260 @@ const formOf = (address: `0x${string}`) =>
     redeemableAmount: 1n,
     type: "gateway.cancel-redeem-request",
   }) as FlowForm;
+
+describe("removeClosedWithdrawals", function () {
+  const startWithdraw = function ({
+    requestId,
+    status = "waiting",
+  }: {
+    requestId: bigint;
+    status?: "paused" | "running" | "waiting";
+  }) {
+    const flowId = store.startFlow({
+      input: {} as never,
+      meta: { type: "earn.withdraw" } as unknown as FlowMeta,
+      open: false,
+      publicClient: {} as Client,
+      type: "earn.withdraw",
+      walletClient: { chain: { id: 1 } } as WalletClient,
+    }).flowId;
+    const flow = lastFlow();
+    flow.push(
+      {
+        ...createSnapshot({ flowId }),
+        current: "cooldown#0",
+        results: { cooldown: { claimableAt: 1n, requestId } },
+        status,
+      } as FlowSnapshot,
+      { from: "running", kind: "flow", to: status },
+    );
+    return { flow, flowId };
+  };
+
+  it("abandons and removes only the waiting and paused withdrawals of the requests", function () {
+    const closed = startWithdraw({ requestId: 1n });
+    const paused = startWithdraw({ requestId: 1n, status: "paused" });
+    const open = startWithdraw({ requestId: 2n });
+    const running = startWithdraw({ requestId: 1n, status: "running" });
+
+    store.removeClosedWithdrawals({
+      account,
+      address: gatewayAddress,
+      requestIds: [1n],
+    });
+
+    expect(closed.flow.sent).toEqual([{ type: "abandon" }]);
+    expect(paused.flow.sent).toEqual([{ type: "abandon" }]);
+    expect(store.getFlowState().entries.map(({ flowId }) => flowId)).toEqual([
+      open.flowId,
+      running.flowId,
+    ]);
+  });
+
+  const startOther = function ({
+    input,
+    path = [],
+    retry = "resend",
+    status,
+    type,
+  }: {
+    input: object;
+    path?: object[];
+    retry?: "recheck" | "resend";
+    status: "paused" | "running";
+    type: "earn.cancel-withdraw" | "earn.claim-all";
+  }) {
+    const flowId = store.startFlow({
+      input: {} as never,
+      meta: { type } as unknown as FlowMeta,
+      open: false,
+      publicClient: {} as Client,
+      type,
+      walletClient: { chain: { id: 1 } } as WalletClient,
+    }).flowId;
+    const flow = lastFlow();
+    flow.push(
+      {
+        ...createSnapshot({ flowId }),
+        input,
+        path,
+        retry,
+        status,
+      } as FlowSnapshot,
+      { from: "running", kind: "flow", to: status },
+    );
+    return { flow, flowId };
+  };
+
+  const claimAllInput = {
+    withdrawals: [
+      { address: otherGatewayAddress, requestIds: [5n] },
+      { address: gatewayAddress, requestIds: [1n, 6n] },
+    ],
+  };
+  const claimVisit = (n: number, status: string) => ({
+    key: `claim#${n}`,
+    kind: "tx",
+    state: { status },
+    stepId: "claim",
+  });
+
+  it("abandons and removes the paused claims of all and the paused cancels of the requests", function () {
+    const cancel = startOther({
+      input: { address: gatewayAddress, requestId: 1n },
+      status: "paused",
+      type: "earn.cancel-withdraw",
+    });
+    const claimAll = startOther({
+      input: claimAllInput,
+      path: [claimVisit(0, "succeeded"), claimVisit(1, "failed")],
+      status: "paused",
+      type: "earn.claim-all",
+    });
+    const runningCancel = startOther({
+      input: { address: gatewayAddress, requestId: 1n },
+      status: "running",
+      type: "earn.cancel-withdraw",
+    });
+    const runningClaimAll = startOther({
+      input: claimAllInput,
+      status: "running",
+      type: "earn.claim-all",
+    });
+    const otherCancel = startOther({
+      input: { address: gatewayAddress, requestId: 2n },
+      status: "paused",
+      type: "earn.cancel-withdraw",
+    });
+
+    store.removeClosedWithdrawals({
+      account,
+      address: gatewayAddress,
+      requestIds: [1n],
+    });
+
+    expect([cancel.flow.sent, claimAll.flow.sent]).toEqual([
+      [{ type: "abandon" }],
+      [{ type: "abandon" }],
+    ]);
+    expect(store.getFlowState().entries.map(({ flowId }) => flowId)).toEqual([
+      runningCancel.flowId,
+      runningClaimAll.flowId,
+      otherCancel.flowId,
+    ]);
+  });
+
+  it("keeps a paused claim of all whose closed request it already claimed", function () {
+    const { flowId } = startOther({
+      input: claimAllInput,
+      path: [claimVisit(0, "succeeded"), claimVisit(1, "failed")],
+      status: "paused",
+      type: "earn.claim-all",
+    });
+
+    store.removeClosedWithdrawals({
+      account,
+      address: otherGatewayAddress,
+      requestIds: [5n],
+    });
+
+    expect(store.getFlowState().entries.map((entry) => entry.flowId)).toEqual([
+      flowId,
+    ]);
+  });
+
+  const cancelOf = (requestId: bigint) => ({
+    input: { address: gatewayAddress, requestId },
+    status: "paused" as const,
+    type: "earn.cancel-withdraw" as const,
+  });
+
+  it("keeps a paused flow whose lost transaction can still be found", function () {
+    const { flow, flowId } = startOther({
+      ...cancelOf(1n),
+      retry: "recheck",
+    });
+
+    store.removeClosedWithdrawals({
+      account,
+      address: gatewayAddress,
+      requestIds: [1n],
+    });
+
+    expect(flow.sent).toEqual([]);
+    expect(store.getFlowState().entries.map((entry) => entry.flowId)).toEqual([
+      flowId,
+    ]);
+  });
+
+  it("keeps the open flow of a closed request until its drawer closes", function () {
+    const { flow, flowId } = startOther(cancelOf(1n));
+    store.openFlow(flowId);
+
+    store.removeClosedWithdrawals({
+      account,
+      address: gatewayAddress,
+      requestIds: [1n],
+    });
+
+    expect(flow.sent).toEqual([]);
+    expect(store.getFlowState().openFlowId).toBe(flowId);
+  });
+
+  it("closes the delete form of a closed request and removes its flow", function () {
+    const form = {
+      peggedToken: {},
+      ticket: { requestId: "1", stakingVaultAddress: gatewayAddress },
+      type: "earn.cancel-withdraw",
+    } as unknown as FlowForm;
+    startOther(cancelOf(1n));
+    store.openForm({ account, form });
+    expect(store.getFlowState().openFlowId).toBeDefined();
+
+    store.removeClosedWithdrawals({
+      account,
+      address: gatewayAddress,
+      requestIds: [1n],
+    });
+
+    expect(store.getFlowState()).toMatchObject({
+      entries: [],
+      form: undefined,
+      openFlowId: undefined,
+    });
+  });
+
+  it("keeps the delete form of another request open", function () {
+    const form = {
+      peggedToken: {},
+      ticket: { requestId: "2", stakingVaultAddress: gatewayAddress },
+      type: "earn.cancel-withdraw",
+    } as unknown as FlowForm;
+    store.openForm({ account, form });
+
+    store.removeClosedWithdrawals({
+      account,
+      address: gatewayAddress,
+      requestIds: [1n],
+    });
+
+    expect(store.getFlowState().form).toBe(form);
+  });
+
+  it("keeps the waiting withdrawals of another staking vault", function () {
+    const { flowId } = startWithdraw({ requestId: 1n });
+
+    store.removeClosedWithdrawals({
+      account,
+      address: otherGatewayAddress,
+      requestIds: [1n],
+    });
+
+    expect(store.getFlowState().entries.map((entry) => entry.flowId)).toEqual([
+      flowId,
+    ]);
+  });
+});
 
 describe("flowStore with a form", function () {
   it("keeps the form open when the flow of the form starts", function () {
@@ -622,6 +974,267 @@ describe("flowStore after a reload", function () {
     expect(store.getFlowState().entries.map((entry) => entry.flowId)).toEqual([
       flowId,
     ]);
+  });
+
+  const saveFlow = function ({
+    path = [],
+    snapshot,
+    type,
+  }: {
+    path?: object[];
+    snapshot: object;
+    type: "earn.cancel-withdraw" | "earn.claim-all" | "earn.withdraw";
+  }) {
+    const { flowId } = store.startFlow({
+      input: {} as never,
+      meta: { type } as unknown as FlowMeta,
+      open: false,
+      publicClient: {} as Client,
+      type,
+      walletClient: { chain: { id: 1 } } as WalletClient,
+    });
+    const next = {
+      ...createSnapshot({ flowId }),
+      path,
+      ...snapshot,
+    } as FlowSnapshot;
+    lastFlow().push(next, {
+      from: "running",
+      kind: "flow",
+      to: next.status,
+    });
+    return flowId;
+  };
+
+  const requestVisit = (blockNumber: bigint) => ({
+    key: "request#0",
+    kind: "tx",
+    state: { receipt: { blockNumber }, status: "succeeded" },
+    stepId: "request",
+  });
+
+  const saveWaitingWithdraw = (requestId = 1n, path: object[] = []) =>
+    saveFlow({
+      path,
+      snapshot: {
+        current: "cooldown#0",
+        results: { cooldown: { claimableAt: 1n, requestId } },
+        status: "waiting",
+      },
+      type: "earn.withdraw",
+    });
+
+  const mockChain = function ({
+    active,
+    blockNumber = 100n,
+  }: {
+    active: () => Promise<bigint[]>;
+    blockNumber?: bigint;
+  }) {
+    chainReads.getBlockNumber.mockReset().mockResolvedValue(blockNumber);
+    chainReads.getActiveRequestIds.mockReset().mockImplementation(active);
+  };
+
+  const flowIds = () =>
+    store.getFlowState().entries.map((entry) => entry.flowId);
+
+  const readAddresses = () =>
+    chainReads.getActiveRequestIds.mock.calls.map(
+      ([, params]) => params.address,
+    );
+
+  it.each<[string, () => Promise<bigint[]>, boolean]>([
+    [
+      "removes a restored waiting withdrawal whose request is closed",
+      () => Promise.resolve([2n]),
+      true,
+    ],
+    [
+      "keeps a restored waiting withdrawal whose request is open",
+      () => Promise.resolve([1n, 2n]),
+      false,
+    ],
+    [
+      "keeps a restored waiting withdrawal when the chain read fails",
+      () => Promise.reject(new Error("rpc")),
+      false,
+    ],
+  ])("%s", async function (_, active, removed) {
+    const flowId = saveWaitingWithdraw();
+    await reload();
+    mockChain({ active });
+
+    await store.restoreFlows(walletsOf(account));
+
+    const [[client]] = chainReads.getBlockNumber.mock.calls;
+    expect(client.chain.id).toBe(1);
+    expect(chainReads.getBlockNumber).toHaveBeenCalledExactlyOnceWith(client, {
+      cacheTime: 0,
+    });
+    expect(chainReads.getActiveRequestIds).toHaveBeenCalledExactlyOnceWith(
+      client,
+      { account, address: gatewayAddress, blockNumber: 100n },
+    );
+    expect(flowIds()).toEqual(removed ? [] : [flowId]);
+  });
+
+  it.each<[bigint, boolean]>([
+    [101n, false],
+    [100n, true],
+  ])(
+    "removes a waiting withdrawal whose request block is %s only when the read saw that block (%s)",
+    async function (requestBlock, removed) {
+      const flowId = saveWaitingWithdraw(1n, [requestVisit(requestBlock)]);
+      await reload();
+      mockChain({ active: () => Promise.resolve([]) });
+
+      await store.restoreFlows(walletsOf(account));
+
+      expect(flowIds()).toEqual(removed ? [] : [flowId]);
+    },
+  );
+
+  it("reads each staking vault one time for its flows", async function () {
+    saveWaitingWithdraw(1n);
+    saveWaitingWithdraw(2n);
+    await reload();
+    mockChain({ active: () => Promise.resolve([]) });
+
+    await store.restoreFlows(walletsOf(account));
+
+    expect(readAddresses()).toEqual([gatewayAddress]);
+    expect(flowIds()).toEqual([]);
+  });
+
+  it("reads each chain of a vault with the client of that chain", async function () {
+    const waitingOn = (chainId: number) =>
+      saveFlow({
+        snapshot: {
+          chainId,
+          current: "cooldown#0",
+          results: { cooldown: { claimableAt: 1n, requestId: 1n } },
+          status: "waiting",
+        },
+        type: "earn.withdraw",
+      });
+    waitingOn(1);
+    waitingOn(43111);
+    await reload();
+    mockChain({ active: () => Promise.resolve([]) });
+
+    await store.restoreFlows(walletsOf(account));
+
+    expect(
+      chainReads.getActiveRequestIds.mock.calls.map(
+        ([client]) => client.chain.id,
+      ),
+    ).toEqual([1, 43111]);
+    expect(flowIds()).toEqual([]);
+  });
+
+  it("reads only the vaults that a paused claim of all did not claim yet", async function () {
+    saveFlow({
+      path: [
+        {
+          key: "claim#0",
+          kind: "tx",
+          state: { status: "succeeded" },
+          stepId: "claim",
+        },
+        {
+          key: "claim#1",
+          kind: "tx",
+          state: { status: "failed" },
+          stepId: "claim",
+        },
+      ],
+      snapshot: {
+        current: "claim#1",
+        input: {
+          withdrawals: [
+            { address: otherGatewayAddress, requestIds: [5n] },
+            { address: gatewayAddress, requestIds: [1n] },
+          ],
+        },
+        retry: "resend",
+        status: "paused",
+      },
+      type: "earn.claim-all",
+    });
+    await reload();
+    mockChain({ active: () => Promise.resolve([]) });
+
+    await store.restoreFlows(walletsOf(account));
+
+    expect(readAddresses()).toEqual([gatewayAddress]);
+    expect(flowIds()).toEqual([]);
+  });
+
+  it("removes a paused delete of a closed request", async function () {
+    saveFlow({
+      snapshot: {
+        current: "cancel#0",
+        input: { address: gatewayAddress, requestId: 1n },
+        retry: "resend",
+        status: "paused",
+      },
+      type: "earn.cancel-withdraw",
+    });
+    await reload();
+    mockChain({ active: () => Promise.resolve([]) });
+
+    await store.restoreFlows(walletsOf(account));
+
+    expect(flowIds()).toEqual([]);
+  });
+
+  it("does not read for a paused flow with a lost transaction", async function () {
+    const flowId = saveFlow({
+      snapshot: {
+        current: "cancel#0",
+        input: { address: gatewayAddress, requestId: 1n },
+        retry: "recheck",
+        status: "paused",
+      },
+      type: "earn.cancel-withdraw",
+    });
+    await reload();
+    mockChain({ active: () => Promise.resolve([]) });
+
+    await store.restoreFlows(walletsOf(account));
+
+    expect(chainReads.getActiveRequestIds).not.toHaveBeenCalled();
+    expect(flowIds()).toEqual([flowId]);
+  });
+
+  it("keeps the open flow of a closed request", async function () {
+    const flowId = saveWaitingWithdraw();
+    store.openFlow(flowId);
+    mockChain({ active: () => Promise.resolve([]) });
+
+    await store.restoreFlows(walletsOf(account));
+
+    expect(readAddresses()).toEqual([gatewayAddress]);
+    expect(flowIds()).toEqual([flowId]);
+  });
+
+  it("keeps all flows of a request that a flow saw mined after the read block", async function () {
+    const waiting = saveWaitingWithdraw(1n, [requestVisit(101n)]);
+    const cancel = saveFlow({
+      snapshot: {
+        current: "cancel#0",
+        input: { address: gatewayAddress, requestId: 1n },
+        retry: "resend",
+        status: "paused",
+      },
+      type: "earn.cancel-withdraw",
+    });
+    await reload();
+    mockChain({ active: () => Promise.resolve([]) });
+
+    await store.restoreFlows(walletsOf(account));
+
+    expect(flowIds()).toEqual([waiting, cancel]);
   });
 
   it("does not save a flow that was removed", async function () {
