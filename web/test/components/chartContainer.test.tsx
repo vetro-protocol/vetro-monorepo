@@ -138,6 +138,9 @@ describe("ChartContainer", function () {
     await userEvent.keyboard("{Escape}");
 
     await expect.element(screen.getByText("Day 2: 20")).not.toBeInTheDocument();
+
+    await screen.getByRole("slider").hover({ position: { x: 60, y: 100 } });
+    await expect.element(screen.getByText("Day 1: 10")).toBeVisible();
   });
 
   it("keeps the hover tooltip hidden after Escape until the next arrow key", async function () {
