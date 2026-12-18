@@ -4,6 +4,7 @@ import {
   type Address,
   decodeFunctionData,
   encodeFunctionData,
+  formatUnits,
   isAddress,
   isAddressEqual,
   isHex,
@@ -293,29 +294,42 @@ describe("swap mint", function () {
     expect(request.data).toBe(encodeDeposit(parseUnits("12.5", vusd.decimals)));
   });
 
-  it("rejects a --min-out above the mint limit", async function () {
+  it("rejects a --min-out above the preview", async function () {
     const { to: gateway } = await runCli<TransactionRequest>(mintOnFork());
-    const remainingCapacity = parseUnits("0.5", vusd.decimals);
-    const { maxMintBefore } = await setMaxMint({
-      gateway,
-      maxMint: remainingCapacity,
-      rpcUrl,
+    const preview = await previewDeposit(publicClient, {
+      address: gateway,
+      amountIn: swapAmountIn,
+      tokenIn: usdc.address,
     });
+    const minOut = formatUnits(preview + 1n, vusd.decimals);
 
-    try {
-      const { exitCode, stderr } = await runCliRaw(
-        mintOnFork(["--min-out", "1"]),
-      );
-      expect(exitCode).toBe(1);
-      expect(JSON.parse(stderr).error).toBe(
-        `Amount exceeds the mint limit: it would mint at least 1 ${vusd.symbol}, above the 0.5 ${vusd.symbol} the gateway can still mint`,
-      );
-    } finally {
-      await setMaxMint({ gateway, maxMint: maxMintBefore, rpcUrl });
-    }
+    const { exitCode, stderr } = await runCliRaw(
+      mintOnFork(["--min-out", minOut]),
+    );
+    expect(exitCode).toBe(1);
+    expect(JSON.parse(stderr).error).toBe(
+      `Amount mints ${formatUnits(preview, vusd.decimals)} ${vusd.symbol}, below the --min-out of ${minOut} ${vusd.symbol}`,
+    );
   });
 
-  it("does not read the preview with --min-out, also with --skip-state-checks", async function () {
+  it("rejects an amount that would mint zero with --min-out", async function () {
+    const { exitCode, stderr } = await runCliRaw(
+      mintOnFork([
+        "--from",
+        usdt.symbol,
+        "--amount",
+        "0.000001",
+        "--min-out",
+        "1",
+      ]),
+    );
+    expect(exitCode).toBe(1);
+    expect(JSON.parse(stderr).error).toBe(
+      `Amount is too small to mint from "${usdt.symbol}": it mints 0`,
+    );
+  });
+
+  it("does not read the preview with --min-out and --skip-state-checks", async function () {
     const amountIn = parseUnits("0.000001", usdt.decimals);
     const { to: gateway } = await runCli<TransactionRequest>(mintOnFork());
     const preview = await previewDeposit(publicClient, {

@@ -11,7 +11,7 @@ export const skipStateChecksOption = () =>
 export const minOutOption = (token: string) =>
   new Option(
     "--min-out <n>",
-    `Least ${token} amount to receive, in human units; replaces --slippage and skips the preview`,
+    `Least ${token} amount to receive, in human units; replaces --slippage; fails when the preview is below it, unless --skip-state-checks is set`,
   )
     .argParser(parseAmount)
     .conflicts("slippage");

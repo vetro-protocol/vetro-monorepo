@@ -107,14 +107,17 @@ export function register(swap: Command) {
       }
 
       const [amountOut, state] = await Promise.all([
-        minOut ??
-          previewRedeem(client, {
-            address: tokenOut.gatewayAddress,
-            peggedTokenIn,
-            tokenOut: tokenOut.address,
-          }),
+        minOut !== undefined && options.skipStateChecks
+          ? minOut
+          : previewRedeem(client, {
+              address: tokenOut.gatewayAddress,
+              peggedTokenIn,
+              tokenOut: tokenOut.address,
+            }),
         options.skipStateChecks ? undefined : readState(),
       ]);
+      const format = (value: bigint) =>
+        `${formatUnits(value, tokenOut.decimals)} ${options.to}`;
 
       if (state && !state.withdrawActive) {
         throw new Error(`Redeeming into "${options.to}" is paused`);
@@ -127,10 +130,14 @@ export function register(swap: Command) {
       }
 
       if (state && amountOut > state.maxWithdraw) {
-        const format = (value: bigint) =>
-          `${formatUnits(value, tokenOut.decimals)} ${options.to}`;
         throw new Error(
-          `Amount exceeds the treasury reserves: it would pay out ${minOut === undefined ? "" : "at least "}${format(amountOut)}, above the ${format(state.maxWithdraw)} the treasury holds`,
+          `Amount exceeds the treasury reserves: it would pay out ${format(amountOut)}, above the ${format(state.maxWithdraw)} the treasury holds`,
+        );
+      }
+
+      if (minOut !== undefined && amountOut < minOut) {
+        throw new Error(
+          `Amount pays out ${format(amountOut)}, below the --min-out of ${format(minOut)}`,
         );
       }
 

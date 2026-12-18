@@ -113,14 +113,17 @@ export function register(swap: Command) {
       }
 
       const [peggedTokenOut, state] = await Promise.all([
-        minOut ??
-          previewDeposit(client, {
-            address: tokenIn.gatewayAddress,
-            amountIn,
-            tokenIn: tokenIn.address,
-          }),
+        minOut !== undefined && options.skipStateChecks
+          ? minOut
+          : previewDeposit(client, {
+              address: tokenIn.gatewayAddress,
+              amountIn,
+              tokenIn: tokenIn.address,
+            }),
         options.skipStateChecks ? undefined : readState(),
       ]);
+      const format = (value: bigint) =>
+        `${formatUnits(value, peggedToken.decimals)} ${peggedToken.symbol}`;
 
       if (state && !state.depositActive) {
         throw new Error(`Minting from "${options.from}" is paused`);
@@ -133,10 +136,14 @@ export function register(swap: Command) {
       }
 
       if (state && peggedTokenOut > state.maxMint) {
-        const format = (value: bigint) =>
-          `${formatUnits(value, peggedToken.decimals)} ${peggedToken.symbol}`;
         throw new Error(
-          `Amount exceeds the mint limit: it would mint ${minOut === undefined ? "" : "at least "}${format(peggedTokenOut)}, above the ${format(state.maxMint)} the gateway can still mint`,
+          `Amount exceeds the mint limit: it would mint ${format(peggedTokenOut)}, above the ${format(state.maxMint)} the gateway can still mint`,
+        );
+      }
+
+      if (minOut !== undefined && peggedTokenOut < minOut) {
+        throw new Error(
+          `Amount mints ${format(peggedTokenOut)}, below the --min-out of ${format(minOut)}`,
         );
       }
 

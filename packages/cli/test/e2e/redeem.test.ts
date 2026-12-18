@@ -146,7 +146,7 @@ describe("swap redeem", function () {
     );
   });
 
-  it("does not read the preview with --min-out, also with --skip-state-checks", async function () {
+  it("does not read the preview with --min-out and --skip-state-checks", async function () {
     const [gateway] = gatewayAddresses;
     const peggedTokenIn = parseUnits("0.0000001", vusd.decimals);
     const preview = await previewRedeem(publicClient, {
@@ -233,20 +233,31 @@ describe("swap redeem", function () {
     );
   });
 
-  it("rejects a --min-out above the treasury reserves", async function () {
+  it("rejects a --min-out above the preview", async function () {
     const [gateway] = gatewayAddresses;
-    const reserves = await getMaxWithdraw(publicClient, {
+    const preview = await previewRedeem(publicClient, {
       address: gateway,
+      peggedTokenIn: parseUnits(swapAmount, vusd.decimals),
       tokenOut: usdc.address,
     });
-    const minOut = formatUnits(reserves + 1n, usdc.decimals);
+    const minOut = formatUnits(preview + 1n, usdc.decimals);
 
     const { exitCode, stderr } = await runCliRaw(
       redeemOnFork(["--min-out", minOut]),
     );
     expect(exitCode).toBe(1);
     expect(JSON.parse(stderr).error).toBe(
-      `Amount exceeds the treasury reserves: it would pay out at least ${minOut} ${usdc.symbol}, above the ${formatUnits(reserves, usdc.decimals)} ${usdc.symbol} the treasury holds`,
+      `Amount pays out ${formatUnits(preview, usdc.decimals)} ${usdc.symbol}, below the --min-out of ${minOut} ${usdc.symbol}`,
+    );
+  });
+
+  it("rejects an amount that pays out zero with --min-out", async function () {
+    const { exitCode, stderr } = await runCliRaw(
+      redeemOnFork(["--amount", "0.0000001", "--min-out", "1"]),
+    );
+    expect(exitCode).toBe(1);
+    expect(JSON.parse(stderr).error).toBe(
+      `Amount is too small to redeem into "${usdc.symbol}": it pays out 0`,
     );
   });
 
