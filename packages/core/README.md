@@ -107,6 +107,12 @@ isAddressValid(address: Address | undefined): address is Address;
 
 Narrows to `Address`, rejecting `undefined`, malformed values, failed checksums, and the zero address.
 
+### `redactAddresses`
+
+Replaces EVM addresses and left- or right-zero-padded 32-byte words with
+`[address]`. Other hex data longer than an address is replaced with `[data]`
+after its first four bytes; non-padded 32-byte words are retained as hashes.
+
 ### `updateRpcUrls`
 
 ```ts
