@@ -95,6 +95,7 @@ const createSnapshot = function ({
 };
 
 const entry = {
+  flow: { getSnapshot: () => mocked.snapshot },
   flowId: "flow",
   meta: {
     amount: "1.5",
