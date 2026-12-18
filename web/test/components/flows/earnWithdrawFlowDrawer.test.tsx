@@ -1,7 +1,15 @@
 import type { FlowSnapshot } from "@vetro-protocol/tx-flow";
 import { act } from "react";
 import { zeroAddress } from "viem";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { render } from "vitest-browser-react";
 
 import { EarnWithdrawFlowDrawer } from "../../../src/components/flows/earnWithdrawFlowDrawer";
@@ -122,6 +130,12 @@ const renderDrawer = async function () {
 };
 
 describe("EarnWithdrawFlowDrawer", function () {
+  // The drawer loads its content lazily. Loading it first keeps the first test
+  // within the waitFor timeout on a slow runner.
+  beforeAll(async function () {
+    await import("../../../src/pages/earn/components/stakeForm/stakeWithdrawProgressDrawer");
+  });
+
   beforeEach(function () {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     vi.setSystemTime(now * 1000);
