@@ -1,3 +1,6 @@
+import { type ErrorEvent, type EventHint } from "@sentry/react";
+import { redactValues } from "@vetro-protocol/core";
+
 // EIP-1193 "Disconnected": the provider is not connected to any chain.
 const disconnectedErrorCode = 4900;
 
@@ -21,4 +24,36 @@ export function isWalletExtensionError(exception: unknown) {
       (message.includes(extensionContextInvalidated) ||
         message.includes(walletMustHaveAtLeastOneAccount)))
   );
+}
+
+function containsEnsLookup(
+  value: unknown,
+  seen = new WeakSet<object>(),
+): boolean {
+  if (typeof value === "string") {
+    return /\beuc\.li\b/i.test(value);
+  }
+  if (value === null || typeof value !== "object" || seen.has(value)) {
+    return false;
+  }
+  seen.add(value);
+  return Object.entries(value).some(
+    ([key, item]) =>
+      containsEnsLookup(key, seen) || containsEnsLookup(item, seen),
+  );
+}
+
+export function beforeSend(event: ErrorEvent, hint: EventHint) {
+  if (isWalletExtensionError(hint.originalException)) {
+    return null;
+  }
+  if (event.contexts) {
+    delete event.contexts.culture;
+  }
+  if (event.breadcrumbs) {
+    event.breadcrumbs = event.breadcrumbs.filter(
+      (breadcrumb) => !containsEnsLookup(breadcrumb),
+    );
+  }
+  return redactValues(event) as ErrorEvent;
 }

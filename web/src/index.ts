@@ -72,8 +72,6 @@ const connectSrc = [
   ...allUrls.map(getUrlOrigin).filter(Boolean),
 ].join(" ");
 
-const workerSrc = import.meta.env.VITE_SENTRY_DSN ? "blob:" : "'none'";
-
 // Production CSP is strict and includes a nonce. In dev mode, Vite injects an
 // inline React Fast Refresh preamble script, so 'unsafe-inline' is required
 // and would be overridden by including a nonce.
@@ -166,7 +164,7 @@ const buildCsp = (nonce: string) =>
     `script-src ${buildScriptSrc(nonce)}`,
     // Tailwind v4 injects styles via a <style> tag, so 'unsafe-inline' is needed.
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    `worker-src ${workerSrc}`,
+    "worker-src 'none'",
     "upgrade-insecure-requests",
   ].join("; ");
 

@@ -1,6 +1,226 @@
+/* eslint camelcase: off -- Stored Sentry events use the SDK's wire format. */
+import { type ErrorEvent } from "@sentry/react";
 import { describe, expect, it } from "vitest";
 
-import { isWalletExtensionError } from "../../src/utils/sentry";
+import { beforeSend, isWalletExtensionError } from "../../src/utils/sentry";
+
+describe("beforeSend", function () {
+  it("cleans a stored browser error event", function () {
+    const account = "0x00000a11CE00000000000000000000000000BeEF";
+    const vault = "0x476310E34D2810f7d79C43A74E4D79405bd7a925";
+    const marketId =
+      "0x7d1306d23f9f1e419697b8275001db9ea74b3c75190a7db8f5d81fed2fb94561";
+    const event: ErrorEvent = {
+      breadcrumbs: [
+        {
+          category: "navigation",
+          data: { from: "/en/earn", to: `/en/earn/variable-yield/${vault}` },
+          timestamp: 1797595105.041,
+        },
+        {
+          category: "fetch",
+          data: {
+            method: "GET",
+            status_code: 200,
+            url: `https://api.vetro.org/variable-stake/exit-tickets/${account}`,
+          },
+          level: "info",
+          timestamp: 1797595105.043,
+          type: "http",
+        },
+        {
+          category: "fetch",
+          data: {
+            method: "GET",
+            status_code: 200,
+            url: `https://api.vetro.org/borrow/${marketId}/collateral-assets`,
+          },
+          level: "info",
+          timestamp: 1797595105.044,
+          type: "http",
+        },
+        {
+          category: "fetch",
+          data: {
+            method: "HEAD",
+            status_code: 200,
+            url: "https://euc.li/example-user.eth",
+          },
+          level: "info",
+          timestamp: 1797595105.045,
+          type: "http",
+        },
+      ],
+      contexts: {
+        culture: {
+          calendar: "gregory",
+          locale: "en-US",
+          timezone: "America/New_York",
+        },
+        trace: {
+          span_id: "a0d61e7b3ec5463c",
+          trace_id: "73182dc631db4b43a619b3b81c821848",
+        },
+      },
+      environment: "production",
+      event_id: "c07a47bd64354ed58569e7ad1d6ae7ac",
+      exception: {
+        values: [
+          {
+            mechanism: {
+              handled: false,
+              type: "auto.browser.global_handlers.onunhandledrejection",
+            },
+            type: "EstimateGasExecutionError",
+            value: `Execution reverted for an unknown reason.\n\nEstimate Gas Arguments:\n  from:  ${account}\n  to:    0xCBA2Ffa0AC52d7871a4221a871793Eb788013faB\n  data:  0xa9059cbb00000000000000000000000000000a11ce00000000000000000000000000beef00000000000000000000000000000000000000000000000014d1120d7b160000\n\nDetails: execution reverted\nVersion: viem@2.58.4`,
+          },
+        ],
+      },
+      level: "error",
+      platform: "javascript",
+      request: {
+        headers: {
+          Referer: "https://app.vetro.org/en/earn",
+          "User-Agent": "Mozilla/5.0",
+        },
+        url: `https://app.vetro.org/en/earn/variable-yield/${vault}`,
+      },
+      tags: { "evm wallet": "MetaMask" },
+      transaction: "/:lang",
+      type: undefined,
+    };
+
+    expect(beforeSend(event, {})).toEqual({
+      breadcrumbs: [
+        {
+          category: "navigation",
+          data: { from: "/en/earn", to: "/en/earn/variable-yield/[address]" },
+          timestamp: 1797595105.041,
+        },
+        {
+          category: "fetch",
+          data: {
+            method: "GET",
+            status_code: 200,
+            url: "https://api.vetro.org/variable-stake/exit-tickets/[address]",
+          },
+          level: "info",
+          timestamp: 1797595105.043,
+          type: "http",
+        },
+        {
+          category: "fetch",
+          data: {
+            method: "GET",
+            status_code: 200,
+            url: `https://api.vetro.org/borrow/${marketId}/collateral-assets`,
+          },
+          level: "info",
+          timestamp: 1797595105.044,
+          type: "http",
+        },
+      ],
+      contexts: {
+        trace: {
+          span_id: "a0d61e7b3ec5463c",
+          trace_id: "73182dc631db4b43a619b3b81c821848",
+        },
+      },
+      environment: "production",
+      event_id: "c07a47bd64354ed58569e7ad1d6ae7ac",
+      exception: {
+        values: [
+          {
+            mechanism: {
+              handled: false,
+              type: "auto.browser.global_handlers.onunhandledrejection",
+            },
+            type: "EstimateGasExecutionError",
+            value:
+              "Execution reverted for an unknown reason.\n\nEstimate Gas Arguments:\n  from:  [address]\n  to:    [address]\n  data:  0xa9059cbb[data]\n\nDetails: execution reverted\nVersion: viem@2.58.4",
+          },
+        ],
+      },
+      level: "error",
+      platform: "javascript",
+      request: {
+        headers: {
+          Referer: "https://app.vetro.org/en/earn",
+          "User-Agent": "Mozilla/5.0",
+        },
+        url: "https://app.vetro.org/en/earn/variable-yield/[address]",
+      },
+      tags: { "evm wallet": "MetaMask" },
+      transaction: "/:lang",
+      type: undefined,
+    });
+  });
+
+  it("redacts addresses throughout an error event and removes ENS lookups and culture", function () {
+    const address = "0x1234567890abcdef1234567890abcdef12345678";
+    const event = {
+      breadcrumbs: [
+        {
+          category: "fetch",
+          data: {
+            method: "GET",
+            url: `https://api.example.com/balance/${address}`,
+          },
+          message: `Account ${address}`,
+        },
+        {
+          category: "fetch",
+          data: { url: "https://euc.li/alice.eth" },
+        },
+        {
+          category: "console",
+          message: "Lookup failed: https://EUC.LI/bob.eth",
+        },
+      ],
+      contexts: {
+        browser: { name: "Chrome" },
+        culture: { timezone: "America/New_York" },
+      },
+      exception: {
+        values: [{ type: "Error", value: `Failed for ${address}` }],
+      },
+      extra: { [address]: { accounts: [address] } },
+      request: { url: `https://app.example.com/${address}` },
+      tags: { account: address },
+      type: undefined,
+    };
+
+    expect(beforeSend(event, {})).toEqual({
+      breadcrumbs: [
+        {
+          category: "fetch",
+          data: {
+            method: "GET",
+            url: "https://api.example.com/balance/[address]",
+          },
+          message: "Account [address]",
+        },
+      ],
+      contexts: { browser: { name: "Chrome" } },
+      exception: {
+        values: [{ type: "Error", value: "Failed for [address]" }],
+      },
+      extra: { "[address]": { accounts: ["[address]"] } },
+      request: { url: "https://app.example.com/[address]" },
+      tags: { account: "[address]" },
+      type: undefined,
+    });
+  });
+
+  it("continues to discard wallet extension errors", function () {
+    expect(
+      beforeSend(
+        { message: "error", type: undefined },
+        { originalException: { code: 4900 } },
+      ),
+    ).toBeNull();
+  });
+});
 
 describe("isWalletExtensionError", function () {
   it("should match an EIP-1193 disconnected error", function () {
