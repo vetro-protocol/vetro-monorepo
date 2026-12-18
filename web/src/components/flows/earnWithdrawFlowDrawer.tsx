@@ -12,7 +12,6 @@ import { useCloseOnSuccess } from "hooks/useCloseOnSuccess";
 import { useFlowCommand } from "hooks/useFlowCommand";
 import { useNowTickingPast } from "hooks/useNowTickingPast";
 import {
-  cooldownUnitKeys,
   getCooldownValues,
   getNextChangeTime,
 } from "pages/earn/components/exitTickets/getCooldownTiming";
@@ -34,6 +33,12 @@ const StakeWithdrawProgressDrawer = lazyWithReload(() =>
 
 type Props = { entry: EarnWithdrawEntry };
 
+const timeLeftUnitKeys = {
+  days: "pages.earn.stake.time-left-days",
+  hours: "pages.earn.stake.time-left-hours",
+  minutes: "pages.earn.stake.time-left-minutes",
+} as const;
+
 const useCooldownCountdown = function (claimableAt: string | undefined) {
   const { t } = useTranslation();
   const now = useNowTickingPast(
@@ -46,7 +51,7 @@ const useCooldownCountdown = function (claimableAt: string | undefined) {
   const { count, unit } = getCooldownValues({ claimableAt, now });
   return {
     canClaim: false,
-    cooldownLeft: t(cooldownUnitKeys[unit], { count }),
+    cooldownLeft: t(timeLeftUnitKeys[unit], { count }),
   };
 };
 
