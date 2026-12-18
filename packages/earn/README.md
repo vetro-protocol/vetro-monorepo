@@ -78,7 +78,7 @@ The same actions are also available via `.extend()` factories (`earnPublicAction
   - `getRewardRate(client, { address })` — WAD-scaled amount of yield dripped per second into the vault.
   - `getTotalAssetsInCooldown(client, { address })` — assets locked across all pending requests.
   - `getYieldDistributor(client, { address })` — address of the vault's yield distributor.
-- Wallet actions (writes), exported from `/actions`. In every one, `address` is the staking vault. Each one returns the transaction hash, and throws when its params are not valid:
+- Wallet actions (writes), exported from `/actions`. In every one, `address` is the staking vault. Each one returns the transaction hash, and throws when its params are not valid or when the client has no account or chain:
   - `deposit(client, { address, assets, receiver })`.
   - `withdraw(client, { address, assets, owner, receiver })`.
   - `requestRedeem(client, { address, owner, shares })`.
