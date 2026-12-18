@@ -16,6 +16,10 @@ import {
 import { type GlobalOptions, createVetroClient } from "../../../lib/client.ts";
 import { printTransactionRequest } from "../../../lib/output.ts";
 import { applySlippage } from "../../../lib/slippage.ts";
+import {
+  minOutOption,
+  skipStateChecksOption,
+} from "../../../lib/stateChecks.ts";
 import { readGatewayTokenConfig } from "../../../lib/tokenConfig.ts";
 import {
   getGatewayPeggedToken,
@@ -47,11 +51,15 @@ export function register(swap: Command) {
       parseSlippage,
       DEFAULT_SLIPPAGE,
     )
+    .addOption(minOutOption("pegged token"))
+    .addOption(skipStateChecksOption())
     .action(async function (
       options: {
         amount: string;
         from: string;
+        minOut?: string;
         receiver: Address;
+        skipStateChecks?: true;
         slippage: number;
         to?: string;
       },
@@ -69,34 +77,52 @@ export function register(swap: Command) {
         decimals: tokenIn.decimals,
         token: options.from,
       });
+      const peggedToken = await getGatewayPeggedToken({
+        client,
+        gatewayAddress: tokenIn.gatewayAddress,
+      });
 
-      if (options.to !== undefined) {
-        const peggedToken = await getGatewayPeggedToken({
-          client,
-          gatewayAddress: tokenIn.gatewayAddress,
-        });
-        if (!isTokenMatch({ token: peggedToken, value: options.to })) {
-          throw new Error(
-            `"${options.to}" is not the pegged token minted from "${options.from}" (expected ${peggedToken.symbol})`,
-          );
-        }
+      if (
+        options.to !== undefined &&
+        !isTokenMatch({ token: peggedToken, value: options.to })
+      ) {
+        throw new Error(
+          `"${options.to}" is not the pegged token minted from "${options.from}" (expected ${peggedToken.symbol})`,
+        );
       }
 
-      const [peggedTokenOut, maxMint, { depositActive }] = await Promise.all([
-        previewDeposit(client, {
-          address: tokenIn.gatewayAddress,
-          amountIn,
-          tokenIn: tokenIn.address,
-        }),
-        getMaxMint(client, { address: tokenIn.gatewayAddress }),
-        readGatewayTokenConfig({
-          client,
-          gatewayAddress: tokenIn.gatewayAddress,
-          token: tokenIn.address,
-        }),
+      const minOut =
+        options.minOut === undefined
+          ? undefined
+          : parseTokenAmount({
+              amount: options.minOut,
+              decimals: peggedToken.decimals,
+              token: peggedToken.symbol,
+            });
+
+      async function readState() {
+        const [maxMint, { depositActive }] = await Promise.all([
+          getMaxMint(client, { address: tokenIn.gatewayAddress }),
+          readGatewayTokenConfig({
+            client,
+            gatewayAddress: tokenIn.gatewayAddress,
+            token: tokenIn.address,
+          }),
+        ]);
+        return { depositActive, maxMint };
+      }
+
+      const [peggedTokenOut, state] = await Promise.all([
+        minOut ??
+          previewDeposit(client, {
+            address: tokenIn.gatewayAddress,
+            amountIn,
+            tokenIn: tokenIn.address,
+          }),
+        options.skipStateChecks ? undefined : readState(),
       ]);
 
-      if (!depositActive) {
+      if (state && !state.depositActive) {
         throw new Error(`Minting from "${options.from}" is paused`);
       }
 
@@ -106,22 +132,20 @@ export function register(swap: Command) {
         );
       }
 
-      if (peggedTokenOut > maxMint) {
-        const peggedToken = await getGatewayPeggedToken({
-          client,
-          gatewayAddress: tokenIn.gatewayAddress,
-        });
+      if (state && peggedTokenOut > state.maxMint) {
         const format = (value: bigint) =>
           `${formatUnits(value, peggedToken.decimals)} ${peggedToken.symbol}`;
         throw new Error(
-          `Amount exceeds the mint limit: it would mint ${format(peggedTokenOut)}, above the ${format(maxMint)} the gateway can still mint`,
+          `Amount exceeds the mint limit: it would mint ${minOut === undefined ? "" : "at least "}${format(peggedTokenOut)}, above the ${format(state.maxMint)} the gateway can still mint`,
         );
       }
 
-      const minPeggedTokenOut = applySlippage({
-        preview: peggedTokenOut,
-        slippage: options.slippage,
-      });
+      const minPeggedTokenOut =
+        minOut ??
+        applySlippage({
+          preview: peggedTokenOut,
+          slippage: options.slippage,
+        });
 
       printTransactionRequest({
         chainId,

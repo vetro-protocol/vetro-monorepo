@@ -16,6 +16,10 @@ import {
 import { type GlobalOptions, createVetroClient } from "../../../lib/client.ts";
 import { printTransactionRequest } from "../../../lib/output.ts";
 import { applySlippage } from "../../../lib/slippage.ts";
+import {
+  minOutOption,
+  skipStateChecksOption,
+} from "../../../lib/stateChecks.ts";
 import { readGatewayTokenConfig } from "../../../lib/tokenConfig.ts";
 import {
   getGatewayPeggedToken,
@@ -48,10 +52,14 @@ export function register(swap: Command) {
       parseSlippage,
       DEFAULT_SLIPPAGE,
     )
+    .addOption(minOutOption("whitelisted token"))
+    .addOption(skipStateChecksOption())
     .action(async function (
       options: {
         amount: string;
+        minOut?: string;
         receiver: Address;
+        skipStateChecks?: true;
         slippage: number;
         to: string;
       },
@@ -74,25 +82,41 @@ export function register(swap: Command) {
         decimals: peggedToken.decimals,
         token: peggedToken.symbol,
       });
+      const minOut =
+        options.minOut === undefined
+          ? undefined
+          : parseTokenAmount({
+              amount: options.minOut,
+              decimals: tokenOut.decimals,
+              token: options.to,
+            });
 
-      const [amountOut, maxWithdraw, { withdrawActive }] = await Promise.all([
-        previewRedeem(client, {
-          address: tokenOut.gatewayAddress,
-          peggedTokenIn,
-          tokenOut: tokenOut.address,
-        }),
-        getMaxWithdraw(client, {
-          address: tokenOut.gatewayAddress,
-          tokenOut: tokenOut.address,
-        }),
-        readGatewayTokenConfig({
-          client,
-          gatewayAddress: tokenOut.gatewayAddress,
-          token: tokenOut.address,
-        }),
+      async function readState() {
+        const [maxWithdraw, { withdrawActive }] = await Promise.all([
+          getMaxWithdraw(client, {
+            address: tokenOut.gatewayAddress,
+            tokenOut: tokenOut.address,
+          }),
+          readGatewayTokenConfig({
+            client,
+            gatewayAddress: tokenOut.gatewayAddress,
+            token: tokenOut.address,
+          }),
+        ]);
+        return { maxWithdraw, withdrawActive };
+      }
+
+      const [amountOut, state] = await Promise.all([
+        minOut ??
+          previewRedeem(client, {
+            address: tokenOut.gatewayAddress,
+            peggedTokenIn,
+            tokenOut: tokenOut.address,
+          }),
+        options.skipStateChecks ? undefined : readState(),
       ]);
 
-      if (!withdrawActive) {
+      if (state && !state.withdrawActive) {
         throw new Error(`Redeeming into "${options.to}" is paused`);
       }
 
@@ -102,18 +126,20 @@ export function register(swap: Command) {
         );
       }
 
-      if (amountOut > maxWithdraw) {
+      if (state && amountOut > state.maxWithdraw) {
         const format = (value: bigint) =>
           `${formatUnits(value, tokenOut.decimals)} ${options.to}`;
         throw new Error(
-          `Amount exceeds the treasury reserves: it would pay out ${format(amountOut)}, above the ${format(maxWithdraw)} the treasury holds`,
+          `Amount exceeds the treasury reserves: it would pay out ${minOut === undefined ? "" : "at least "}${format(amountOut)}, above the ${format(state.maxWithdraw)} the treasury holds`,
         );
       }
 
-      const minAmountOut = applySlippage({
-        preview: amountOut,
-        slippage: options.slippage,
-      });
+      const minAmountOut =
+        minOut ??
+        applySlippage({
+          preview: amountOut,
+          slippage: options.slippage,
+        });
 
       printTransactionRequest({
         chainId,

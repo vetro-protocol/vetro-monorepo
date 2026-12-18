@@ -9,6 +9,7 @@ import { type Address } from "viem";
 import { parseAddress, parseTokenAmount } from "../../../lib/args.ts";
 import { type GlobalOptions, createVetroClient } from "../../../lib/client.ts";
 import { printTransactionRequest } from "../../../lib/output.ts";
+import { skipStateChecksOption } from "../../../lib/stateChecks.ts";
 import { resolveStakingToken } from "../../../lib/tokens.ts";
 import {
   addUnstakeAmountOptions,
@@ -33,11 +34,13 @@ export function register(variableYield: Command) {
       "Share token owner, normally the signer",
       parseAddress,
     )
+    .addOption(skipStateChecksOption())
     .action(async function (
       options: {
         account: Address;
         amount?: string;
         shares?: string;
+        skipStateChecks?: true;
         token: string;
       },
       command: Command,
@@ -53,7 +56,8 @@ export function register(variableYield: Command) {
       });
 
       const [cooldownEnabled, spentToken] = await Promise.all([
-        getCooldownEnabled(client, { address: stakingVault }),
+        options.skipStateChecks ||
+          getCooldownEnabled(client, { address: stakingVault }),
         readSpentToken({ client, gatewayAddress, inShares, stakingVault }),
       ]);
       if (!cooldownEnabled) {

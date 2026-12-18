@@ -99,6 +99,14 @@ export function parseRequestId(value: string) {
   return BigInt(value);
 }
 
+export function parseRequestIds(value: string, previous: bigint[] = []) {
+  const requestId = parseRequestId(value);
+  if (previous.includes(requestId)) {
+    throw new InvalidArgumentError(`Duplicate request id: "${value}"`);
+  }
+  return [...previous, requestId];
+}
+
 export function parseRpcUrl(value: string) {
   let url: URL;
   try {
