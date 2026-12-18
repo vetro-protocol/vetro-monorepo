@@ -107,6 +107,7 @@ const createClaimEntry = ({
             { address: stakingVaultAddress, requestIds: [requestId] },
           ],
         },
+        path: [],
         status,
       }),
     },
