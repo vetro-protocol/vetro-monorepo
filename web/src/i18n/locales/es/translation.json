@@ -329,7 +329,7 @@
         "request-exit-text": "Salida de {{amount}} {{symbol}} solicitada",
         "request-withdraw-text": "{{amount}} {{symbol}} enviado al exit vault",
         "withdraw-cooldown-text": "{{amount}} {{symbol}} en período de espera hasta el {{date}}",
-        "withdraw-ready-text": "{{amount}} {{symbol}} listos para retirar"
+        "withdraw-ready-text": "{{amount}} {{symbol}} listo para retirar"
       },
       "exit-cooldown-label": "{{symbol}} en período de espera de salida",
       "exit-tickets": {
@@ -529,7 +529,7 @@
         "withdraw": "Retirar",
         "withdraw-cooldown-left": "Tiempo restante: {{time}}.",
         "withdraw-in-progress": "Retiro en progreso",
-        "withdraw-mode-changed": "El modo de retiro de este pool cambió. Cierre esta ventana y vuelva a retirar.",
+        "withdraw-mode-changed": "El modo de retiro de este fondo cambió. Cierre esta ventana y vuelva a retirar.",
         "withdraw-progress": "Progreso del retiro",
         "withdraw-step-1-description": "Inicie el proceso de retiro. Sus fondos estarán bloqueados en un período de espera y ya no generarán rendimiento.",
         "withdraw-step-1-title": "Solicitar retiro",
