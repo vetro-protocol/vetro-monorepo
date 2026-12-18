@@ -1,11 +1,13 @@
 import { useQueries } from "@tanstack/react-query";
 import { SegmentedControl } from "components/base/segmentedControl";
+import { ChartContainer } from "components/chartContainer";
 import {
   BarChartSkeleton,
   ChartPlaceholder,
 } from "components/chartPlaceholders";
 import { ClockRevertedIcon } from "components/icons/clockRevertedIcon";
 import {
+  describeStackedBar,
   StackedBarTooltipLabel,
   tooltipFlyoutHeight,
   tooltipFlyoutWidth,
@@ -18,7 +20,7 @@ import { tokenInfoOptions } from "hooks/useTokenInfo";
 import { useTvlHistory } from "hooks/useTvlHistory";
 import { useWhitelistedTokensByGateway } from "hooks/useWhitelistedTokensByGateway";
 import { mainnet } from "networks/mainnet";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 import type { TokenWithGateway } from "types";
@@ -47,7 +49,6 @@ import {
   VictoryChart,
   VictoryStack,
   VictoryTooltip,
-  VictoryVoronoiContainer,
 } from "victory";
 
 type Series = ReturnType<typeof toTvlHistorySeries>;
@@ -55,30 +56,37 @@ type Series = ReturnType<typeof toTvlHistorySeries>;
 function TvlHistoryChart({
   chartWidth,
   series,
+  titleId,
 }: {
   chartWidth: number;
   series: Series;
+  titleId: string;
 }) {
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
+  const formatTitle = (x: number) => formatDate(x / 1000, i18n.language, "UTC");
 
   return (
     <VictoryChart
       containerComponent={
-        <VictoryVoronoiContainer
+        <ChartContainer
+          describe={(points) =>
+            describeStackedBar({
+              formatTitle,
+              points,
+              totalLabel: t("common.charts.total-label"),
+            })
+          }
           labelComponent={
             <VictoryTooltip
               {...tooltipProps}
               flyoutHeight={tooltipFlyoutHeight(series.length)}
               flyoutWidth={tooltipFlyoutWidth}
               labelComponent={
-                <StackedBarTooltipLabel
-                  formatTitle={(x) =>
-                    formatDate(x / 1000, i18n.language, "UTC")
-                  }
-                />
+                <StackedBarTooltipLabel formatTitle={formatTitle} />
               }
             />
           }
+          labelledBy={titleId}
           labels={({ datum }: { datum: { childName: string; y: number } }) =>
             `${datum.childName}  ${formatUsd(datum.y)}`
           }
@@ -156,6 +164,7 @@ export function TvlHistoryCard({
 }: TvlHistoryCardProps) {
   const { t } = useTranslation();
   const [period, setPeriod] = useState<ChartPeriod>("3m");
+  const titleId = useId();
   const [chartContainerRef, chartWidth] = useElementWidth();
   const client = useEthereumClient();
   const {
@@ -218,7 +227,13 @@ export function TvlHistoryCard({
       );
     }
     if (series !== undefined) {
-      return <TvlHistoryChart chartWidth={chartWidth} series={series} />;
+      return (
+        <TvlHistoryChart
+          chartWidth={chartWidth}
+          series={series}
+          titleId={titleId}
+        />
+      );
     }
     return (
       <ChartPlaceholder
@@ -239,7 +254,7 @@ export function TvlHistoryCard({
     <div className="-translate-y-px border-t border-blue-500 py-6">
       <div className="flex flex-col gap-3">
         <div className="flex w-full items-center justify-between">
-          <span className="text-b-medium text-gray-900">
+          <span className="text-b-medium text-gray-900" id={titleId}>
             {t("pages.analytics.historic-tvl-label")}
           </span>
           <ClockRevertedIcon className="text-blue-500" />
