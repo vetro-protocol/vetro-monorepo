@@ -2,6 +2,7 @@ import { Drawer } from "components/base/drawer";
 import { DrawerLoader } from "components/base/drawer/drawerLoader";
 import { withdrawModeChanged } from "flows/earnWithdraw";
 import type { EarnWithdrawEntry } from "flows/meta";
+import { getOpenRequests, isRequestBusy } from "flows/rules";
 import {
   getCurrentStepId,
   getPrepareError,
@@ -19,6 +20,7 @@ import { useCooldownDuration } from "pages/earn/hooks/useCooldownDuration";
 import { useTotalWithdrawFees } from "pages/earn/hooks/useTotalWithdrawFees";
 import { Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useHasActiveFlow } from "stores/flowStore";
 import { unixNowTimestamp } from "utils/date";
 import { lazyWithReload } from "utils/lazyWithReload";
 
@@ -48,6 +50,20 @@ const useCooldownCountdown = function (claimableAt: string | undefined) {
   };
 };
 
+const useCanClaimRequest = function ({
+  canClaim,
+  entry,
+}: {
+  canClaim: boolean;
+  entry: EarnWithdrawEntry;
+}) {
+  const isBusy = useHasActiveFlow(
+    entry.flow.getSnapshot().account,
+    isRequestBusy(getOpenRequests(entry)),
+  );
+  return canClaim && !isBusy;
+};
+
 export function EarnWithdrawFlowDrawer({ entry }: Props) {
   const { flowId, meta } = entry;
   const { t } = useTranslation();
@@ -59,6 +75,7 @@ export function EarnWithdrawFlowDrawer({ entry }: Props) {
   const { canClaim, cooldownLeft } = useCooldownCountdown(
     results.cooldown?.claimableAt.toString(),
   );
+  const canClaimRequest = useCanClaimRequest({ canClaim, entry });
   const isWaiting = snapshot.status === "waiting";
   const [openedAtGate] = useState(isWaiting);
   const { data: cooldownDays = meta.cooldownDays } = useCooldownDuration(
@@ -86,7 +103,7 @@ export function EarnWithdrawFlowDrawer({ entry }: Props) {
         <StakeWithdrawProgressDrawer
           amount={meta.amount}
           assets={meta.assets}
-          canClaim={canClaim}
+          canClaim={canClaimRequest}
           canInstantWithdraw={input.mode === "instant"}
           cooldownDays={cooldownDays}
           cooldownLeft={cooldownLeft}

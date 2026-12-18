@@ -9,6 +9,7 @@ import { Header } from "components/base/table/header";
 import { GeoRestrictedButton } from "components/geoRestrictedButton";
 import { RequireWalletConnected } from "components/requireWalletConnected";
 import type { EarnClaimVault } from "flows/meta";
+import { isRequestBusy } from "flows/rules";
 import { useEthereumClient } from "hooks/useEthereumClient";
 import { useEthereumWalletClient } from "hooks/useEthereumWalletClient";
 import { useNowTickingPast } from "hooks/useNowTickingPast";
@@ -202,6 +203,13 @@ export function ExitTickets() {
   );
 
   const withdrawals = useMemo(() => groupByVault(readyTickets), [readyTickets]);
+  const claims = withdrawals.map(
+    ({ requestIds, stakingVaultAddress: address }) => ({
+      address,
+      requestIds,
+    }),
+  );
+  const isClaimBusy = useHasActiveFlow(account, isRequestBusy(claims));
   const peggedTokens = useQueries({
     queries: withdrawals.map(({ stakingVaultAddress: address }) =>
       vaultPeggedTokenQueryOptions({
@@ -262,12 +270,6 @@ export function ExitTickets() {
       }),
       title: `${t("nav.earn")} · ${t("pages.earn.exit-tickets.withdraw-all")}`,
     };
-    const claims = withdrawals.map(
-      ({ requestIds, stakingVaultAddress: address }) => ({
-        address,
-        requestIds,
-      }),
-    );
     runFlow({
       input: { receiver: account, withdrawals: claims },
       meta: {
@@ -340,6 +342,7 @@ export function ExitTickets() {
             disabled={
               readyTickets.length === 0 ||
               isWithdrawing ||
+              isClaimBusy ||
               peggedTokens.some((query) => query.data === undefined)
             }
             isWithdrawing={isWithdrawingAll}

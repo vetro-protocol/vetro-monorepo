@@ -7,6 +7,7 @@ import {
   flowUiReducer,
   getRelease,
   initialFlowUiState,
+  isRequestBusy,
   isWithdrawOf,
   selectActiveFlows,
   selectWaitingFlows,
@@ -227,6 +228,45 @@ describe("isWithdrawOf", function () {
     ["another type", { cooldownRequestId: 4n, type: "earn.deposit" }, false],
   ])("matches a withdraw flow with %s: %s", function (_, params, expected) {
     expect(isOf(createWithdraw(params))).toBe(expected);
+  });
+});
+
+describe("isRequestBusy", function () {
+  const createCancel = ({
+    address = gateway,
+    status,
+  }: {
+    address?: `0x${string}`;
+    status: FlowSnapshot["status"];
+  }) =>
+    createEntry({
+      flowId: "cancel",
+      meta: { type: "earn.cancel-withdraw" },
+      snapshot: createSnapshot({ address, requestId: 3n, status }),
+    });
+
+  const isBusy = isRequestBusy([{ address: gateway, requestIds: [3n, 4n] }]);
+
+  it("matches a running flow on one of the requests", function () {
+    expect(isBusy(createCancel({ status: "running" }))).toBe(true);
+  });
+
+  it("does not match a paused flow on one of the requests", function () {
+    expect(isBusy(createCancel({ status: "paused" }))).toBe(false);
+  });
+
+  it("does not match a running flow on another vault", function () {
+    expect(
+      isBusy(createCancel({ address: otherGateway, status: "running" })),
+    ).toBe(false);
+  });
+
+  it("does not match a running flow on other requests", function () {
+    expect(
+      isRequestBusy([{ address: gateway, requestIds: [5n] }])(
+        createCancel({ status: "running" }),
+      ),
+    ).toBe(false);
   });
 });
 

@@ -166,6 +166,11 @@ export const isFlowOfClosedRequest =
         ),
     );
 
+export const isRequestBusy =
+  (withdrawals: Withdrawal[]) => (entry: FlowEntry) =>
+    entry.flow.getSnapshot().status === "running" &&
+    withdrawals.some((withdrawal) => isFlowOfClosedRequest(withdrawal)(entry));
+
 const matchesForm = function (entry: FlowEntry, form: FlowForm) {
   if (form.type === "earn.cancel-withdraw") {
     if (!isEntryOf(entry, "earn.cancel-withdraw")) {

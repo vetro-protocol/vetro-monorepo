@@ -3,7 +3,7 @@ import { GeoRestrictedButton } from "components/geoRestrictedButton";
 import { TrashIcon } from "components/icons/trashIcon";
 import { RequireWalletConnected } from "components/requireWalletConnected";
 import { Tooltip } from "components/tooltip";
-import { isWithdrawOf } from "flows/rules";
+import { isRequestBusy, isWithdrawOf } from "flows/rules";
 import { useEthereumClient } from "hooks/useEthereumClient";
 import { useEthereumWalletClient } from "hooks/useEthereumWalletClient";
 import { useFlowCommand } from "hooks/useFlowCommand";
@@ -90,12 +90,12 @@ export function ActionsCell({ disabled = false, ticket }: Props) {
     (entry) => isClaimRunning(entry) && isClaimOfTicket(ticket)(entry),
   );
   const requestId = BigInt(ticket.requestId);
-  const waitingFlow = useWaitingFlows(account).find(
-    isWithdrawOf({
-      address: ticket.stakingVaultAddress,
-      requestIds: [requestId],
-    }),
-  );
+  const request = {
+    address: ticket.stakingVaultAddress,
+    requestIds: [requestId],
+  };
+  const isBusy = useHasActiveFlow(account, isRequestBusy([request]));
+  const waitingFlow = useWaitingFlows(account).find(isWithdrawOf(request));
   const isDisabled = disabled || !peggedToken;
 
   function handleWithdraw() {
@@ -152,7 +152,7 @@ export function ActionsCell({ disabled = false, ticket }: Props) {
     <div className="flex items-center gap-3">
       {status === "ready" && (
         <WithdrawButton
-          disabled={isDisabled}
+          disabled={isDisabled || isBusy}
           isWithdrawing={isWithdrawing}
           onWithdraw={handleWithdraw}
         />
