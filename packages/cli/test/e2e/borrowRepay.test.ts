@@ -7,6 +7,7 @@ import {
 import {
   type Hash,
   decodeFunctionData,
+  encodeFunctionData,
   formatUnits,
   isAddressEqual,
   keccak256,
@@ -277,6 +278,42 @@ describe("borrow repay", function () {
     expect(exitCode).toBe(1);
     expect(JSON.parse(stderr).error).toBe(
       `Amount exceeds the debt: 1 VUSD is above the 0 VUSD that "${account}" owes`,
+    );
+  });
+
+  it("prints the calldata for an amount above the debt with --skip-state-checks", async function () {
+    const [marketId] = marketIds;
+    const account = privateKeyToAddress(generatePrivateKey());
+    const args = [
+      "--market",
+      marketId,
+      "--amount",
+      "1",
+      "--on-behalf",
+      account,
+    ];
+
+    const { exitCode, stderr } = await runCliRaw(repayOnFork(args));
+    expect(exitCode).toBe(1);
+    expect(JSON.parse(stderr).error).toBe(
+      `Amount exceeds the debt: 1 VUSD is above the 0 VUSD that "${account}" owes`,
+    );
+
+    const skipped = await runCli<TransactionRequest>(
+      repayOnFork([...args, "--skip-state-checks"]),
+    );
+    expect(skipped.data).toBe(
+      encodeFunctionData({
+        abi: blueAbi,
+        args: [
+          await readMarketParams({ client: publicClient, marketId }),
+          parseUnits("1", vusd.decimals),
+          0n,
+          account,
+          "0x",
+        ],
+        functionName: "repay",
+      }),
     );
   });
 

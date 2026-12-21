@@ -28,6 +28,9 @@ function parseNonZeroAddress(value: string, label: string) {
   return address;
 }
 
+export const parseAccount = (value: string) =>
+  parseNonZeroAddress(value, "Account");
+
 export const parseOnBehalf = (value: string) =>
   parseNonZeroAddress(value, "On-behalf address");
 
@@ -97,6 +100,14 @@ export function parseRequestId(value: string) {
     throw new InvalidArgumentError(`Invalid request id: "${value}"`);
   }
   return BigInt(value);
+}
+
+export function parseRequestIds(value: string, previous: bigint[] = []) {
+  const requestId = parseRequestId(value);
+  if (previous.includes(requestId)) {
+    throw new InvalidArgumentError(`Duplicate request id: "${value}"`);
+  }
+  return [...previous, requestId];
 }
 
 export function parseRpcUrl(value: string) {

@@ -15,6 +15,7 @@ import { type GlobalOptions, createVetroClient } from "../../../lib/client.ts";
 import { resolveMarket } from "../../../lib/markets.ts";
 import { printTransactionRequest } from "../../../lib/output.ts";
 import { readPosition } from "../../../lib/positions.ts";
+import { skipStateChecksOption } from "../../../lib/stateChecks.ts";
 
 export function register(borrow: Command) {
   borrow
@@ -35,8 +36,14 @@ export function register(borrow: Command) {
       "Position owner whose debt is repaid. It can be different from the signer",
       parseOnBehalf,
     )
+    .addOption(skipStateChecksOption())
     .action(async function (
-      options: { amount: string; market: MarketSelector; onBehalf: Address },
+      options: {
+        amount: string;
+        market: MarketSelector;
+        onBehalf: Address;
+        skipStateChecks?: true;
+      },
       command: Command,
     ) {
       const { chainId, client } = await createVetroClient(
@@ -47,25 +54,27 @@ export function register(borrow: Command) {
         block,
       ] = await Promise.all([
         resolveMarket({ client, selector: options.market }),
-        getBlock(client),
+        options.skipStateChecks ? undefined : getBlock(client),
       ]);
       const amount = parseTokenAmount({
         amount: options.amount,
         decimals: loanToken.decimals,
         token: loanToken.symbol,
       });
-      const { borrowAssets } = await readPosition({
-        account: options.onBehalf,
-        block,
-        client,
-        marketId,
-      });
-      if (amount > borrowAssets) {
-        const format = (value: bigint) =>
-          `${formatUnits(value, loanToken.decimals)} ${loanToken.symbol}`;
-        throw new Error(
-          `Amount exceeds the debt: ${format(amount)} is above the ${format(borrowAssets)} that "${options.onBehalf}" owes`,
-        );
+      if (block) {
+        const { borrowAssets } = await readPosition({
+          account: options.onBehalf,
+          block,
+          client,
+          marketId,
+        });
+        if (amount > borrowAssets) {
+          const format = (value: bigint) =>
+            `${formatUnits(value, loanToken.decimals)} ${loanToken.symbol}`;
+          throw new Error(
+            `Amount exceeds the debt: ${format(amount)} is above the ${format(borrowAssets)} that "${options.onBehalf}" owes`,
+          );
+        }
       }
       printTransactionRequest({
         chainId,
