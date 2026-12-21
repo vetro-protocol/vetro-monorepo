@@ -1,5 +1,11 @@
-import { type ErrorEvent, type EventHint } from "@sentry/react";
+import {
+  type Breadcrumb,
+  type ErrorEvent,
+  type EventHint,
+} from "@sentry/react";
 import { redactValues } from "@vetro-protocol/core";
+
+import { connectOrigins } from "./connectOrigins";
 
 // EIP-1193 "Disconnected": the provider is not connected to any chain.
 const disconnectedErrorCode = 4900;
@@ -26,21 +32,16 @@ export function isWalletExtensionError(exception: unknown) {
   );
 }
 
-function containsEnsLookup(
-  value: unknown,
-  seen = new WeakSet<object>(),
-): boolean {
-  if (typeof value === "string") {
-    return /\beuc\.li\b/i.test(value);
+function isAllowedRequest({ category, data }: Breadcrumb) {
+  if (category !== "fetch" && category !== "xhr") {
+    return true;
   }
-  if (value === null || typeof value !== "object" || seen.has(value)) {
+  const url = data?.url;
+  if (typeof url !== "string" || !url || !URL.canParse(url, location.origin)) {
     return false;
   }
-  seen.add(value);
-  return Object.entries(value).some(
-    ([key, item]) =>
-      containsEnsLookup(key, seen) || containsEnsLookup(item, seen),
-  );
+  const { origin } = new URL(url, location.origin);
+  return origin === location.origin || connectOrigins.includes(origin);
 }
 
 export function beforeSend(event: ErrorEvent, hint: EventHint) {
@@ -51,9 +52,7 @@ export function beforeSend(event: ErrorEvent, hint: EventHint) {
     delete event.contexts.culture;
   }
   if (event.breadcrumbs) {
-    event.breadcrumbs = event.breadcrumbs.filter(
-      (breadcrumb) => !containsEnsLookup(breadcrumb),
-    );
+    event.breadcrumbs = event.breadcrumbs.filter(isAllowedRequest);
   }
   return redactValues(event) as ErrorEvent;
 }

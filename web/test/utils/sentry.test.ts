@@ -1,10 +1,19 @@
 /* eslint camelcase: off -- Stored Sentry events use the SDK's wire format. */
 import { type ErrorEvent } from "@sentry/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { beforeSend, isWalletExtensionError } from "../../src/utils/sentry";
 
+vi.mock("../../src/utils/connectOrigins", () => ({
+  connectOrigins: ["https://api.vetro.org", "https://api.example.com"],
+}));
+
 describe("beforeSend", function () {
+  beforeEach(() =>
+    vi.stubGlobal("location", { origin: "https://app.vetro.org" }),
+  );
+  afterEach(() => vi.unstubAllGlobals());
+
   it("cleans a stored browser error event", function () {
     const account = "0x00000a11CE00000000000000000000000000BeEF";
     const vault = "0x476310E34D2810f7d79C43A74E4D79405bd7a925";
@@ -48,6 +57,11 @@ describe("beforeSend", function () {
           },
           level: "info",
           timestamp: 1797595105.045,
+          type: "http",
+        },
+        {
+          category: "fetch",
+          data: { method: "GET", url: "https://ipfs.io/ipfs/avatar" },
           type: "http",
         },
       ],
@@ -156,7 +170,7 @@ describe("beforeSend", function () {
     });
   });
 
-  it("redacts addresses throughout an error event and removes ENS lookups and culture", function () {
+  it("redacts addresses throughout an error event and removes unlisted requests and culture", function () {
     const address = "0x1234567890abcdef1234567890abcdef12345678";
     const event = {
       breadcrumbs: [
@@ -174,7 +188,7 @@ describe("beforeSend", function () {
         },
         {
           category: "console",
-          message: "Lookup failed: https://EUC.LI/bob.eth",
+          message: "Something happened",
         },
       ],
       contexts: {
@@ -200,6 +214,10 @@ describe("beforeSend", function () {
           },
           message: "Account [address]",
         },
+        {
+          category: "console",
+          message: "Something happened",
+        },
       ],
       contexts: { browser: { name: "Chrome" } },
       exception: {
@@ -210,6 +228,26 @@ describe("beforeSend", function () {
       tags: { account: "[address]" },
       type: undefined,
     });
+  });
+
+  it("keeps self and configured fetch and xhr requests, and drops other or invalid URLs", function () {
+    const breadcrumbs = [
+      { category: "fetch", data: { url: "/relative" } },
+      { category: "xhr", data: { url: "https://app.vetro.org/same-origin" } },
+      { category: "fetch", data: { url: "https://api.vetro.org/data" } },
+      { category: "xhr", data: { url: "https://api.example.com/data" } },
+      { category: "fetch", data: { url: "https://euc.li/alice.eth" } },
+      { category: "xhr", data: { url: "https://ipfs.io/ipfs/avatar" } },
+      { category: "fetch", data: { url: "https://api.vetro.org.evil.test/" } },
+      { category: "xhr", data: { url: "http://[" } },
+      { category: "fetch", data: {} },
+      { category: "xhr", data: { url: "" } },
+      { category: "console", message: "unrelated" },
+    ];
+
+    expect(
+      beforeSend({ breadcrumbs, type: undefined }, {})?.breadcrumbs,
+    ).toEqual([...breadcrumbs.slice(0, 4), breadcrumbs[10]]);
   });
 
   it("continues to discard wallet extension errors", function () {
