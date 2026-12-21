@@ -73,7 +73,7 @@ Every numeric field is a hex `QUANTITY`, so the object can be lifted straight in
 
 #### Skipping state checks
 
-These write commands take `--skip-state-checks`: `swap mint`, `swap redeem`, `swap send-to-queue`, `swap cancel-redeem`, `variable-yield unstake`, `variable-yield instant-withdraw`, `variable-yield claim`, `variable-yield claim-all` and `borrow repay`. Use it to get calldata that you send later, when the state of the contracts can be different.
+These write commands take `--skip-state-checks`: `swap mint`, `swap redeem`, `swap send-to-queue`, `swap cancel-redeem`, `variable-yield unstake`, `variable-yield instant-withdraw`, `variable-yield claim`, `variable-yield claim-all`, `borrow borrow-assets` and `borrow repay`. Use it to get calldata that you send later, when the state of the contracts can be different.
 
 With the option, the command keeps only the checks for a transaction that always reverts, such as an invalid argument, a token, market or vault that is not enabled, or an exit ticket that is not open. It skips the checks that depend on the current state of the contracts, such as a pause, a limit, a cooldown or a debt. The output format does not change. On `claim-all`, the option requires `--request-id`. On `mint` and `redeem`, the minimum output still comes from the current quote, and the command fails when the quote is 0. To get calldata that does not depend on the current quote, also give `--min-out`.
 
@@ -287,11 +287,12 @@ Borrow runs on pre-existing Morpho Blue markets. Every market lends a pegged tok
 
 #### Write operations
 
-| Command                                                                                     | Encodes                  | Notes                                                                                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vetro-cli borrow approve --token <tok> --amount <n>`                                       | `encodeApproveData`      | Generates the calldata that allows Morpho Blue to spend the collateral or loan token of an enabled market. `--amount 0` resets the allowance.                                                                           |
-| `vetro-cli borrow repay --market <m> --amount <n> --on-behalf <addr> [--skip-state-checks]` | `encodeRepayAssets`      | Repays `<n>` of the loan token on the position of `<addr>`, from the signer. Fails when `<n>` is more than the debt. Interest accrues until the transaction is mined, so a repay of the whole debt leaves a small debt. |
-| `vetro-cli borrow supply-collateral --market <m> --amount <n> --on-behalf <addr>`           | `encodeSupplyCollateral` | Adds `<n>` of the collateral token to the position of `<addr>`. Morpho Blue pulls the collateral token from the signer. Run `approve` first when the allowance is less than `<n>`. `<addr>` cannot be the zero address. |
+| Command                                                                                                             | Encodes                  | Notes                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vetro-cli borrow approve --token <tok> --amount <n>`                                                               | `encodeApproveData`      | Generates the calldata that allows Morpho Blue to spend the collateral or loan token of an enabled market. `--amount 0` resets the allowance.                                                                                                                                     |
+| `vetro-cli borrow borrow-assets --market <m> --amount <n> --account <addr> --receiver <addr> [--skip-state-checks]` | `encodeBorrowAssets`     | Borrows `<n>` of the loan token on the position of `<account>`, and sends it to `<receiver>`. Sign with `<account>`. Without `--skip-state-checks`, fails when `<n>` is more than `maxBorrow` of `borrow position`. On-chain, a borrow of `maxBorrow` can revert, so borrow less. |
+| `vetro-cli borrow repay --market <m> --amount <n> --on-behalf <addr> [--skip-state-checks]`                         | `encodeRepayAssets`      | Repays `<n>` of the loan token on the position of `<addr>`, from the signer. Without `--skip-state-checks`, fails when `<n>` is more than the debt. Interest accrues until the transaction is mined, so a repay of the whole debt leaves a small debt.                            |
+| `vetro-cli borrow supply-collateral --market <m> --amount <n> --on-behalf <addr>`                                   | `encodeSupplyCollateral` | Adds `<n>` of the collateral token to the position of `<addr>`. Morpho Blue pulls the collateral token from the signer. Run `approve` first when the allowance is less than `<n>`. `<addr>` cannot be the zero address.                                                           |
 
 #### Read operations
 
@@ -303,17 +304,27 @@ Borrow runs on pre-existing Morpho Blue markets. Every market lends a pegged tok
 | `vetro-cli borrow position --market <m> --account <addr>`   | `getMarketParams`, `symbol`, `decimals`, `fetchAccrualPosition`, `getBlock` | Position of `<addr>`, with interest accrued to the timestamp of the latest block: `borrowAssets`, `borrowShares`, `collateral`, `healthFactor` (1e18-scaled), `liquidationPrice` (same scale as `price` in `borrow market`), `ltv` (1e18-scaled), `marketId`, `maxBorrow` (the collateral value at the LLTV minus the debt, capped at the market liquidity) and `withdrawableCollateral`. `collateral` and `withdrawableCollateral` are in the collateral token's decimals, and `borrowAssets` and `maxBorrow` in the loan token's. `healthFactor`, `liquidationPrice` and `ltv` are `null` when there is no debt. With debt and almost no collateral value, `ltv` and `liquidationPrice` can be `2^256 − 1`. The amounts are `0` when `<addr>` has no position. The values that need the oracle price are `null` when the market has no oracle or the oracle reverts. |
 | `vetro-cli borrow positions --account <addr>`               | `fetchAccrualPosition`, `getBlock`                                          | The `position` of `<addr>` in each enabled market where it has collateral or debt. `[]` when there is none.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
-### Supplying collateral on borrow
+### Opening a position on borrow
 
 ```sh
 vetro-cli borrow markets                                                   # pairs that --market accepts
 vetro-cli borrow allowance --token hemiBTC --account 0xAgent               # less than 50000000 (0.5 hemiBTC) → approval needed
 vetro-cli borrow approve --token hemiBTC --amount 0.5                      # sign + broadcast
 vetro-cli borrow supply-collateral --market hemiBTC/VUSD --amount 0.5 --on-behalf 0xAgent   # sign + broadcast
-vetro-cli borrow position --market hemiBTC/VUSD --account 0xAgent
+vetro-cli borrow position --market hemiBTC/VUSD --account 0xAgent         # maxBorrow is the most you can borrow
+vetro-cli borrow borrow-assets --market hemiBTC/VUSD --amount 1000 --account 0xAgent --receiver 0xAgent   # sign + broadcast
 ```
 
-Sign both transactions with the address that holds the collateral token. On `allowance`, `--account` is that signer. On `supply-collateral`, `--on-behalf` is the position owner, which gets the collateral.
+Sign `approve` and `supply-collateral` with the address that holds the collateral token. On `allowance`, `--account` is that signer. On `supply-collateral`, `--on-behalf` is the position owner, which gets the collateral.
+
+Sign `borrow-assets` with `--account`, the position owner.
+
+### Borrowing more
+
+```sh
+vetro-cli borrow position --market hemiBTC/VUSD --account 0xAgent         # maxBorrow is the most you can borrow
+vetro-cli borrow borrow-assets --market hemiBTC/VUSD --amount 200 --account 0xAgent --receiver 0xAgent   # sign + broadcast
+```
 
 ### Repaying on borrow
 

@@ -2,6 +2,7 @@ import { type Command } from "commander";
 
 import { register as allowance } from "./commands/allowance.ts";
 import { register as approve } from "./commands/approve.ts";
+import { register as borrowAssets } from "./commands/borrowAssets.ts";
 import { register as market } from "./commands/market.ts";
 import { register as markets } from "./commands/markets.ts";
 import { register as position } from "./commands/position.ts";
@@ -12,6 +13,7 @@ import { register as supplyCollateral } from "./commands/supplyCollateral.ts";
 const borrowCommands = [
   allowance,
   approve,
+  borrowAssets,
   market,
   markets,
   position,

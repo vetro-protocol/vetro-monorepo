@@ -9,6 +9,7 @@ describe("help", function () {
     ["borrow"],
     ["borrow", "allowance"],
     ["borrow", "approve"],
+    ["borrow", "borrow-assets"],
     ["borrow", "market"],
     ["borrow", "markets"],
     ["borrow", "position"],
