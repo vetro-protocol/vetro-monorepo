@@ -11,11 +11,13 @@ import {
   stepStatus,
   VerticalStepper,
 } from "components/base/verticalStepper";
+import { withFailureDescription } from "components/swapForm/swapProgressDrawer";
 import { useEthereumClient } from "hooks/useEthereumClient";
 import {
   useVaultPeggedToken,
   vaultPeggedTokenQueryOptions,
 } from "hooks/useVaultPeggedToken";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
 import type { TokenWithGateway } from "types";
@@ -31,6 +33,8 @@ type Vault = {
 };
 
 type Props = {
+  failureDescription?: string;
+  notice?: ReactNode;
   onRetry?: VoidFunction;
   statuses: Record<Address, VaultStatus>;
   vaults: Vault[];
@@ -153,9 +157,10 @@ const StepperSkeleton = ({ count }: { count: number }) => (
 // Resolves every vault's pegged token together (the stepper needs all symbols at
 // once) and shows a skeleton until they load, then renders the actual stepper.
 function VaultStepper({
+  failureDescription,
   statuses,
   vaults,
-}: Pick<Props, "statuses" | "vaults">) {
+}: Pick<Props, "failureDescription" | "statuses" | "vaults">) {
   const client = useEthereumClient();
   const { t } = useTranslation();
 
@@ -182,10 +187,16 @@ function VaultStepper({
     }),
   }));
 
-  return <VerticalStepper steps={steps} />;
+  return (
+    <VerticalStepper
+      steps={withFailureDescription(steps, failureDescription)}
+    />
+  );
 }
 
 export function WithdrawAllProgressDrawer({
+  failureDescription,
+  notice,
   onRetry,
   statuses,
   vaults,
@@ -212,8 +223,13 @@ export function WithdrawAllProgressDrawer({
           {t("pages.earn.exit-tickets.withdraw-all-progress.progress-label")}
         </p>
         <div className="border-t border-gray-200">
-          <VaultStepper statuses={statuses} vaults={vaults} />
+          <VaultStepper
+            failureDescription={failureDescription}
+            statuses={statuses}
+            vaults={vaults}
+          />
         </div>
+        {notice}
       </div>
 
       <DrawerRetryFooter onRetry={onRetry} />

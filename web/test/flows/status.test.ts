@@ -10,14 +10,17 @@ import { describe, expect, it } from "vitest";
 
 import {
   getClaimFlowStatus,
+  getClaimVaultStatuses,
   getDepositFlowStatus,
   getFailureKind,
+  getPrepareError,
   getReceivedOutput,
   getRedeemFlowStatus,
   getRedeemOutput,
   getRequestRedeemFlowStatus,
   getStakeDisplay,
   getStakeStep,
+  getWithdrawStep,
   hasOnChainProgress,
   isSlow,
   showApproveStep,
@@ -542,6 +545,147 @@ describe("getClaimFlowStatus", function () {
         ),
       ),
     ).toBe("redeemed");
+  });
+});
+
+const withGate = function (
+  snapshot: FlowSnapshot,
+  state: Extract<Visit, { kind: "gate" }>["state"],
+): FlowSnapshot {
+  const path: Visit[] = snapshot.path.map((visit) =>
+    visit.stepId === "cooldown"
+      ? { key: visit.key, kind: "gate", state, stepId: "cooldown" }
+      : visit,
+  );
+  return { ...snapshot, path };
+};
+
+const completedGate = { status: "completed" } as const;
+
+describe("getWithdrawStep", function () {
+  it.each<[[string, StateName][], string]>([
+    [[["request", "signing"]], "idle"],
+    [[["request", "pending"]], "requesting"],
+    [[["request", "rejected"]], "request-failed"],
+    [
+      [
+        ["request", "skipped"],
+        ["withdraw", "pending"],
+      ],
+      "withdrawing",
+    ],
+    [
+      [
+        ["request", "skipped"],
+        ["withdraw", "reverted"],
+      ],
+      "failed",
+    ],
+    [[["claim", "signing"]], "claim-ready"],
+    [[["claim", "pending"]], "claiming"],
+    [[["claim", "rejected"]], "claim-failed"],
+  ])("maps the visits %j to %s", function (steps, expected) {
+    expect(getWithdrawStep(create(steps))).toBe(expected);
+  });
+
+  it.each<[Extract<Visit, { kind: "gate" }>["state"], string]>([
+    [{ since: 1, status: "waiting" }, "cooldown"],
+    [
+      { error: new Error("x"), phase: "prepare", status: "failed" },
+      "cooldown-failed",
+    ],
+  ])("maps a cooldown visit %j to %s", function (state, expected) {
+    const snapshot = create([
+      ["request", "succeeded"],
+      ["cooldown", "idle"],
+    ]);
+    expect(getWithdrawStep(withGate(snapshot, state))).toBe(expected);
+  });
+
+  it("maps a succeeded flow to completed", function () {
+    expect(getWithdrawStep(create([["claim", "succeeded"]], "succeeded"))).toBe(
+      "completed",
+    );
+  });
+});
+
+describe("hasOnChainProgress with a gate", function () {
+  it.each<[StateName, boolean]>([
+    ["rejected", false],
+    ["failed-prepare", false],
+    ["lost", true],
+  ])(
+    "counts only the visits after the completed gate (claim %s: %s)",
+    function (claim, expected) {
+      const snapshot = create(
+        [
+          ["request", "succeeded"],
+          ["cooldown", "idle"],
+          ["claim", claim],
+        ],
+        "paused",
+      );
+      expect(hasOnChainProgress(withGate(snapshot, completedGate))).toBe(
+        expected,
+      );
+    },
+  );
+
+  it.each<[string, Extract<Visit, { kind: "gate" }>["state"]]>([
+    ["waiting", { since: 1, status: "waiting" }],
+    ["failed", { error: new Error("x"), phase: "prepare", status: "failed" }],
+  ])(
+    "counts the request before a gate that is not completed (gate %s)",
+    function (_, state) {
+      const snapshot = create(
+        [
+          ["request", "succeeded"],
+          ["cooldown", "idle"],
+        ],
+        "paused",
+      );
+      expect(hasOnChainProgress(withGate(snapshot, state))).toBe(true);
+    },
+  );
+});
+
+describe("getPrepareError", function () {
+  it("returns the error of a paused flow whose current step failed to prepare", function () {
+    expect(
+      getPrepareError(create([["request", "failed-prepare"]], "paused")),
+    ).toBe(states["failed-prepare"].error);
+    expect(
+      getPrepareError(create([["request", "failed"]], "paused")),
+    ).toBeUndefined();
+  });
+});
+
+describe("getClaimVaultStatuses", function () {
+  it("maps each claim visit to the status of its vault", function () {
+    expect(
+      getClaimVaultStatuses(
+        create([
+          ["claim", "succeeded"],
+          ["claim", "pending"],
+        ]),
+        3,
+      ),
+    ).toEqual(["completed", "claiming", "pending"]);
+  });
+
+  it("maps a failed visit to failed and keeps the vaults after it pending", function () {
+    expect(
+      getClaimVaultStatuses(
+        create(
+          [
+            ["claim", "succeeded"],
+            ["claim", "rejected"],
+          ],
+          "paused",
+        ),
+        3,
+      ),
+    ).toEqual(["completed", "failed", "pending"]);
   });
 });
 

@@ -3,10 +3,16 @@ import {
   getStakeActivityText,
   getSwapActivity,
 } from "components/swapForm/swapActivity";
-import { type FlowEntry, isEntryOf } from "flows/meta";
+import { type EarnClaimVault, type FlowEntry, isEntryOf } from "flows/meta";
+import {
+  findReceiptVisitNumber,
+  findVisit,
+  getVisitNumber,
+} from "flows/status";
 import i18next from "i18next";
 import type { TokenWithGateway } from "types";
 import { getReceivedAmount } from "utils/receipt";
+import { formatAmount } from "utils/token";
 import { type Address, formatUnits, type TransactionReceipt } from "viem";
 
 const formatReceived = function ({
@@ -91,6 +97,31 @@ const getRedeemTexts = function ({
   return { text: activity.text, toast };
 };
 
+const getClaimText = ({ amount, peggedToken }: EarnClaimVault) =>
+  i18next.t("pages.earn.activity.claim-withdraw-text", {
+    amount: formatAmount({
+      amount,
+      decimals: peggedToken.decimals,
+      isError: false,
+    }),
+    symbol: peggedToken.symbol,
+  });
+
+export const getPendingText = function ({
+  entry,
+  stepId,
+}: {
+  entry: FlowEntry;
+  stepId: string;
+}) {
+  if (!isEntryOf(entry, "earn.claim-all") || stepId !== "claim") {
+    return undefined;
+  }
+  const visit = findVisit(entry.flow.getSnapshot(), stepId);
+  const vault = visit && entry.meta.vaults[getVisitNumber(visit)];
+  return vault && getClaimText(vault);
+};
+
 // The texts of a tracked step are saved with the preview of the form. A Retry
 // can quote again, so a swap step builds them again from what it received.
 export const getReceivedTexts = function ({
@@ -107,6 +138,16 @@ export const getReceivedTexts = function ({
   }
   if (isEntryOf(entry, "gateway.redeem") && stepId === "redeem") {
     return getRedeemTexts({ entry, receipt });
+  }
+  if (isEntryOf(entry, "earn.claim-all") && stepId === "claim") {
+    const visitNumber = findReceiptVisitNumber({
+      receipt,
+      snapshot: entry.flow.getSnapshot(),
+      stepId,
+    });
+    const vault =
+      visitNumber === undefined ? undefined : entry.meta.vaults[visitNumber];
+    return vault && { text: getClaimText(vault) };
   }
   return undefined;
 };

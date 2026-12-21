@@ -1,7 +1,8 @@
 import { Toaster } from "components/base/toast";
 import { CancelRedeemModal } from "components/swapForm/cancelRedeemModal";
 import { ClaimRedeemFlowDrawer } from "components/swapForm/redeemQueue";
-import { type FlowForm, isEntryOf } from "flows/meta";
+import { type FlowEntry, type FlowForm, isEntryOf } from "flows/meta";
+import { DeleteTicketModal } from "pages/earn/components/exitTickets/deleteTicketModal";
 import { useCallback, useEffect } from "react";
 import {
   closeFlow,
@@ -16,15 +17,50 @@ import {
 } from "stores/flowStore";
 import { useAccount, useWalletClient } from "wagmi";
 
+import { EarnClaimAllFlowDrawer } from "./earnClaimAllFlowDrawer";
+import { EarnDepositFlowDrawer } from "./earnDepositFlowDrawer";
+import { EarnWithdrawFlowDrawer } from "./earnWithdrawFlowDrawer";
 import { SwapDepositFlowDrawer } from "./swapDepositFlowDrawer";
 import { SwapRedeemFlowDrawer } from "./swapRedeemFlowDrawer";
 import { SwapRequestRedeemFlowDrawer } from "./swapRequestRedeemFlowDrawer";
+
+type HostedEntryProps = {
+  entry: FlowEntry;
+  flowId: string;
+  onClose: VoidFunction;
+};
+
+function HostedEarnFlow({ entry, flowId, onClose }: HostedEntryProps) {
+  if (isEntryOf(entry, "earn.deposit")) {
+    return <EarnDepositFlowDrawer entry={entry} />;
+  }
+  if (isEntryOf(entry, "earn.withdraw")) {
+    return <EarnWithdrawFlowDrawer entry={entry} />;
+  }
+  if (isEntryOf(entry, "earn.claim-all")) {
+    return <EarnClaimAllFlowDrawer entry={entry} />;
+  }
+  if (isEntryOf(entry, "earn.cancel-withdraw")) {
+    return (
+      <DeleteTicketModal
+        flowId={flowId}
+        onClose={onClose}
+        peggedToken={entry.meta.peggedToken}
+        ticket={entry.meta.ticket}
+      />
+    );
+  }
+  return null;
+}
 
 function HostedFlow({ flowId }: { flowId: string }) {
   const entry = useFlowEntry(flowId);
   const onClose = useCallback(() => closeFlow(flowId), [flowId]);
   if (!entry) {
     return null;
+  }
+  if (entry.meta.type.startsWith("earn.")) {
+    return <HostedEarnFlow entry={entry} flowId={flowId} onClose={onClose} />;
   }
   if (isEntryOf(entry, "gateway.cancel-redeem-request")) {
     return (
@@ -64,6 +100,16 @@ function OpenForm({
   flowId: string | undefined;
   form: FlowForm;
 }) {
+  if (form.type === "earn.cancel-withdraw") {
+    return (
+      <DeleteTicketModal
+        flowId={flowId}
+        onClose={closeOpenFlow}
+        peggedToken={form.peggedToken}
+        ticket={form.ticket}
+      />
+    );
+  }
   if (form.type === "gateway.cancel-redeem-request") {
     return (
       <CancelRedeemModal

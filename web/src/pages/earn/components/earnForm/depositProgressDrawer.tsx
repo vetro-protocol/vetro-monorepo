@@ -10,7 +10,8 @@ import {
 import { type Step, VerticalStepper } from "components/base/verticalStepper";
 import { DrawerFeesContainer } from "components/feesContainer";
 import { NetworkFees } from "components/networkFees";
-import type { ComponentProps } from "react";
+import { withFailureDescription } from "components/swapForm/swapProgressDrawer";
+import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TokenWithGateway } from "types";
 import { formatFiatNumberRoundDown } from "utils/format";
@@ -24,8 +25,10 @@ type Props = {
   assets: bigint;
   confirmText: Pick<Step, "description" | "title">;
   depositStep: DepositStep;
+  failureDescription?: string;
   needsApproval: boolean | undefined;
   networkFee: ComponentProps<typeof NetworkFees>["networkFee"];
+  notice?: ReactNode;
   onRetry?: VoidFunction;
   peggedToken: TokenWithGateway;
   progressLabel: string;
@@ -40,8 +43,10 @@ export function DepositProgressDrawer({
   assets,
   confirmText,
   depositStep,
+  failureDescription,
   needsApproval,
   networkFee,
+  notice,
   onRetry,
   peggedToken,
   progressLabel,
@@ -112,8 +117,11 @@ export function DepositProgressDrawer({
       <div className="flex flex-col gap-2 px-6 pb-6">
         <p className="text-caption text-gray-500">{progressLabel}</p>
         <div className="border-t border-gray-200">
-          <VerticalStepper steps={steps} />
+          <VerticalStepper
+            steps={withFailureDescription(steps, failureDescription)}
+          />
         </div>
+        {notice}
       </div>
 
       <DrawerRetryFooter onRetry={onRetry} />
