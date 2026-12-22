@@ -27,6 +27,7 @@ The `web/` app exposes the Swap, Earn, Borrow, Bridge, Liquidity, and Analytics 
 
 ### Web app (`web/`)
 
+- **Confirmed values**: Send the amount and min-out the form showed, not a quote fetched after the click; slippage covers moves since then. Only a resend quotes again (`web/TX-FLOWS.md`). A step that spends an earlier step's output sends the amount received.
 - **Geo-blocking**: Every action that sends a transaction must be disabled when `isGeoRestricted()` (`web/src/utils/geoRestriction.ts`) returns true. This includes actions that only return funds to the user (claim, withdraw, cancel, repay). It also includes buttons inside drawers and modals (confirm, submit, Retry), even when they open only from a blocked button.
   - For a plain button, use `GeoRestrictedButton` (`web/src/components/geoRestrictedButton.tsx`). It disables the button, shows the `common.geo-restriction-title` tooltip, and checks again on click. If the button needs its own tooltip, pass it in the `tooltip` prop. Do not wrap it in another `Tooltip`.
   - The tooltip wraps the button in a `w-fit` element. If a parent sizes its children (`*:flex-1`, `*:w-full`), also add `[&_button]:w-full`.
@@ -70,7 +71,7 @@ The `web/` app exposes the Swap, Earn, Borrow, Bridge, Liquidity, and Analytics 
   - Min-out params are required, with no `0n` default.
   - The signer is the wallet client's account, not a separate `account` param.
   - On-chain flags such as `enabled` are checked before sending: the flow calls the `check*` action in the `before` of the step.
-  - A LayerZero fee is quoted again after any approval, in the `before` of the send step. Check the native balance against the fee plus gas before the first transaction and again before the send.
+  - Read every on-chain condition that can make a send fail (e.g. a fee, a cap) right before that send, in the `before` of its step: an approval or an earlier step can wait for minutes, and the condition can change meanwhile. A min-out is not a condition but what the user agreed to: keep the caller's value. Before the first transaction, also check what can block a later one (e.g. native balance for a fee plus gas, a cap), so the user doesn't pay for an approval that leads nowhere.
 - **OFT amounts**: Amounts that cross an OFT lose the dust below the shared decimals. Use the received amount for what the destination holds, and keep the sent or minted amount where accounting needs both.
 
 ### API project
