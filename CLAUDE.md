@@ -71,7 +71,7 @@ The `web/` app exposes the Swap, Earn, Borrow, Bridge, Liquidity, and Analytics 
   - Min-out params are required, with no `0n` default.
   - The signer is the wallet client's account, not a separate `account` param.
   - On-chain flags such as `enabled` are checked before sending: the flow calls the `check*` action in the `before` of the step.
-  - Read every on-chain condition that can make a send fail (e.g. a fee, a cap) right before that send, in the `before` of its step: an approval or an earlier step can wait for minutes, and the condition can change meanwhile. A min-out is not a condition but what the user agreed to: keep the caller's value. Before the first transaction, also check what can block a later one (e.g. native balance for a fee plus gas, a cap), so the user doesn't pay for an approval that leads nowhere.
+  - Read every on-chain condition that can make a send fail (e.g. a fee, a cap) right before that send, in the `before` of its step: an approval or an earlier step can wait for minutes, and the condition can change meanwhile. Values the user confirmed (e.g. a min-out) are not conditions: see **Confirmed values**. Before the first transaction, also check what can block a later one (e.g. native balance for a fee plus gas, a cap), so the user doesn't pay for an approval that leads nowhere.
 - **OFT amounts**: Amounts that cross an OFT lose the dust below the shared decimals. Use the received amount for what the destination holds, and keep the sent or minted amount where accounting needs both.
 
 ### API project
