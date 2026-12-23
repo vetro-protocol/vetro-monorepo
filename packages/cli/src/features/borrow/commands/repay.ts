@@ -1,6 +1,6 @@
 import { morphoBlueAddress } from "@vetro-protocol/morpho-blue-market";
 import { encodeRepayAssets } from "@vetro-protocol/morpho-blue-market/actions";
-import { type Command } from "commander";
+import { type Command, Option } from "commander";
 import { type Address, formatUnits } from "viem";
 import { getBlock } from "viem/actions";
 
@@ -20,16 +20,25 @@ import { skipStateChecksOption } from "../../../lib/stateChecks.ts";
 export function register(borrow: Command) {
   borrow
     .command("repay")
-    .description("Print the calldata to repay part of the debt of a position.")
+    .description(
+      "Print the calldata to repay part or all of the debt of a position.",
+    )
     .requiredOption(
       "--market <market>",
       "Market, as <collateral>/<loan> (symbols or addresses) or a market id",
       parseMarket,
     )
-    .requiredOption(
-      "--amount <n>",
-      "Amount of the loan token, in human units",
-      parseAmount,
+    .addOption(
+      new Option(
+        "--amount <n>",
+        "Amount of the loan token, in human units; one of --amount or --all is required",
+      )
+        .argParser(parseAmount)
+        .conflicts("all"),
+    )
+    .option(
+      "--all",
+      "Repay the whole debt, by the borrow shares of the position; one of --amount or --all is required",
     )
     .requiredOption(
       "--on-behalf <addr>",
@@ -39,13 +48,17 @@ export function register(borrow: Command) {
     .addOption(skipStateChecksOption())
     .action(async function (
       options: {
-        amount: string;
+        all?: true;
+        amount?: string;
         market: MarketSelector;
         onBehalf: Address;
         skipStateChecks?: true;
       },
       command: Command,
     ) {
+      if (options.amount === undefined && !options.all) {
+        command.error("error: one of '--amount <n>' or '--all' is required");
+      }
       const { chainId, client } = await createVetroClient(
         command.optsWithGlobals<GlobalOptions>(),
       );
@@ -54,32 +67,46 @@ export function register(borrow: Command) {
         block,
       ] = await Promise.all([
         resolveMarket({ client, selector: options.market }),
-        options.skipStateChecks ? undefined : getBlock(client),
+        options.skipStateChecks && !options.all ? undefined : getBlock(client),
       ]);
-      const amount = parseTokenAmount({
-        amount: options.amount,
-        decimals: loanToken.decimals,
-        token: loanToken.symbol,
-      });
-      if (block) {
-        const { borrowAssets } = await readPosition({
+      const amount =
+        options.amount === undefined
+          ? undefined
+          : parseTokenAmount({
+              amount: options.amount,
+              decimals: loanToken.decimals,
+              token: loanToken.symbol,
+            });
+      const position =
+        block &&
+        (await readPosition({
           account: options.onBehalf,
           block,
           client,
           marketId,
-        });
-        if (amount > borrowAssets) {
+        }));
+      let repayMode: { amount: bigint } | { shares: bigint };
+      if (amount === undefined) {
+        if (!position?.borrowShares) {
+          throw new Error(
+            `No debt to repay: "${options.onBehalf}" owes nothing in the market "${marketId}"`,
+          );
+        }
+        repayMode = { shares: position.borrowShares };
+      } else {
+        if (position && amount > position.borrowAssets) {
           const format = (value: bigint) =>
             `${formatUnits(value, loanToken.decimals)} ${loanToken.symbol}`;
           throw new Error(
-            `Amount exceeds the debt: ${format(amount)} is above the ${format(borrowAssets)} that "${options.onBehalf}" owes`,
+            `Amount exceeds the debt: ${format(amount)} is above the ${format(position.borrowAssets)} that "${options.onBehalf}" owes`,
           );
         }
+        repayMode = { amount };
       }
       printTransactionRequest({
         chainId,
         data: encodeRepayAssets({
-          amount,
+          ...repayMode,
           marketParams: {
             collateralToken: collateralToken.address,
             irm,

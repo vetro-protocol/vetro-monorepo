@@ -17,7 +17,13 @@ import {
   zeroAddress,
 } from "viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
-import { getChainId, readContract } from "viem/actions";
+import {
+  call,
+  getBlock,
+  getChainId,
+  readContract,
+  setNextBlockTimestamp,
+} from "viem/actions";
 import { balanceOf } from "viem-erc20/actions";
 import { describe, expect, inject, it } from "vitest";
 
@@ -40,7 +46,7 @@ import {
 
 describe("borrow repay", function () {
   const rpcUrl = inject("anvilUrl");
-  const { publicClient } = createClients(rpcUrl);
+  const { publicClient, testClient } = createClients(rpcUrl);
 
   const repayOnFork = (extra: string[] = []) => [
     "borrow",
@@ -263,6 +269,176 @@ describe("borrow repay", function () {
     });
   });
 
+  it.for(marketIds)(
+    "repays the whole debt of market %s with --all, and the allowance must cover the interest accrued after the calldata is printed",
+    async function (marketId) {
+      await withSnapshot({
+        rpcUrl,
+        async run() {
+          await openDebt(marketId);
+          await fundTestAccount({ amount: "200", rpcUrl, token: vusd });
+          const { position: printed } = await readExpectedPosition({
+            marketId,
+            rpcUrl,
+          });
+          const printedDebt = BigInt(printed.borrowAssets);
+          await approveLoanToken(formatUnits(printedDebt, vusd.decimals));
+          const [marketParams, [supplyShares, borrowShares, collateral]] =
+            await Promise.all([
+              readMarketParams({ client: publicClient, marketId }),
+              readPosition(marketId),
+            ]);
+          expect(borrowShares).toBeGreaterThan(0n);
+
+          const args = repayOnFork([
+            "--market",
+            marketId,
+            "--all",
+            "--on-behalf",
+            TEST_ADDRESS,
+          ]);
+          const request = await runCli<TransactionRequest>(args);
+
+          expect(request.chainId).toBe(
+            numberToHex(await getChainId(publicClient)),
+          );
+          expect(isAddressEqual(request.to, morphoBlueAddress)).toBe(true);
+          expect(request.value).toBe("0x0");
+          expect(request.data).toBe(
+            encodeFunctionData({
+              abi: blueAbi,
+              args: [marketParams, 0n, borrowShares, TEST_ADDRESS, "0x"],
+              functionName: "repay",
+            }),
+          );
+
+          expect(
+            await runCli<TransactionRequest>([...args, "--skip-state-checks"]),
+          ).toEqual(request);
+
+          await fastForward({ rpcUrl, seconds: 86_400n });
+          await expect(
+            call(publicClient, {
+              account: TEST_ADDRESS,
+              data: request.data,
+              to: request.to,
+            }),
+          ).rejects.toThrow("transferFrom reverted");
+
+          await approveLoanToken("200");
+          const { position: expected } = await readExpectedPosition({
+            marketId,
+            rpcUrl,
+          });
+          const debt = BigInt(expected.borrowAssets);
+          expect(debt).toBeGreaterThan(printedDebt);
+          const [[, , , totalBorrowSharesBefore], balanceBefore, latest] =
+            await Promise.all([
+              readMarket(marketId),
+              readLoanBalance(),
+              getBlock(publicClient),
+            ]);
+
+          // Mined at the timestamp of the expected position, so the debt is the same.
+          await setNextBlockTimestamp(testClient, {
+            timestamp: latest.timestamp,
+          });
+          const receipt = await sendTransactionRequest({ request, rpcUrl });
+
+          expect(receipt.status).toBe("success");
+          const [event] = parseEventLogs({
+            abi: blueAbi,
+            eventName: "Repay",
+            logs: receipt.logs,
+          });
+          expect(event.args.assets).toBe(debt);
+          expect(event.args.shares).toBe(borrowShares);
+          expect(await readPosition(marketId)).toEqual([
+            supplyShares,
+            0n,
+            collateral,
+          ]);
+          const [, , , totalBorrowSharesAfter] = await readMarket(marketId);
+          expect(totalBorrowSharesAfter).toBe(
+            totalBorrowSharesBefore - borrowShares,
+          );
+          expect(await readLoanBalance()).toBe(balanceBefore - debt);
+        },
+      });
+    },
+  );
+
+  it("reverts the --all calldata when the debt goes down before it is mined", async function () {
+    const [marketId] = marketIds;
+    await withSnapshot({
+      rpcUrl,
+      async run() {
+        await openDebt(marketId);
+        await fundTestAccount({ amount: "200", rpcUrl, token: vusd });
+        await approveLoanToken("200");
+        const repayArgs = ["--market", marketId, "--on-behalf", TEST_ADDRESS];
+        const repayAll = await runCli<TransactionRequest>(
+          repayOnFork([...repayArgs, "--all"]),
+        );
+        const { status } = await sendTransactionRequest({
+          request: await runCli<TransactionRequest>(
+            repayOnFork([...repayArgs, "--amount", "10"]),
+          ),
+          rpcUrl,
+        });
+        expect(status).toBe("success");
+
+        // Panic 0x11 is the arithmetic underflow of the borrow shares.
+        await expect(
+          call(publicClient, {
+            account: TEST_ADDRESS,
+            data: repayAll.data,
+            to: repayAll.to,
+          }),
+        ).rejects.toThrow(/0x11|underflow/);
+      },
+    });
+  });
+
+  it("rejects --all when the on-behalf position has no debt, also with --skip-state-checks", async function () {
+    const [marketId] = marketIds;
+    const account = privateKeyToAddress(generatePrivateKey());
+    for (const extra of [[], ["--skip-state-checks"]]) {
+      const { exitCode, stderr } = await runCliRaw(
+        repayOnFork([
+          "--market",
+          marketId,
+          "--all",
+          "--on-behalf",
+          account,
+          ...extra,
+        ]),
+      );
+      expect(exitCode).toBe(1);
+      expect(JSON.parse(stderr).error).toBe(
+        `No debt to repay: "${account}" owes nothing in the market "${marketId}"`,
+      );
+    }
+  });
+
+  it("rejects --amount together with --all as a usage error", async function () {
+    const { exitCode, stderr } = await runCliRaw(
+      repayOnFork([
+        "--market",
+        hemiBtcPair,
+        "--amount",
+        "1",
+        "--all",
+        "--on-behalf",
+        TEST_ADDRESS,
+      ]),
+    );
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain(
+      "option '--amount <n>' cannot be used with option '--all'",
+    );
+  });
+
   it("rejects any amount when the on-behalf position has no debt", async function () {
     const account = privateKeyToAddress(generatePrivateKey());
     const { exitCode, stderr } = await runCliRaw(
@@ -398,7 +574,7 @@ describe("borrow repay", function () {
     ],
     [
       ["--market", hemiBtcPair, "--on-behalf", TEST_ADDRESS],
-      "required option '--amount",
+      "one of '--amount <n>' or '--all' is required",
     ],
     [
       ["--market", hemiBtcPair, "--amount", "1"],
