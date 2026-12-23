@@ -227,17 +227,32 @@ const runRepayAssets = (
 export const repayAssets = (...args: Parameters<typeof runRepayAssets>) =>
   toPromiseEvent<RepayAssetsEvents>(runRepayAssets(...args));
 
-export const encodeRepayAssets = ({
+type RepayMode =
+  | {
+      amount: bigint;
+      shares?: never;
+    }
+  | {
+      amount?: never;
+      shares: bigint;
+    };
+
+export function encodeRepayAssets({
   amount,
   marketParams,
   onBehalf,
+  shares,
 }: {
-  amount: bigint;
   marketParams: MarketParams;
   onBehalf: Address;
-}) =>
-  encodeFunctionData({
+} & RepayMode) {
+  if ((amount === undefined) === (shares === undefined)) {
+    throw new Error("Exactly one of amount or shares must be provided");
+  }
+
+  return encodeFunctionData({
     abi: morphoBlueAbi,
-    args: [marketParams, amount, 0n, onBehalf, "0x"],
+    args: [marketParams, amount ?? 0n, shares ?? 0n, onBehalf, "0x"],
     functionName: "repay",
   });
+}

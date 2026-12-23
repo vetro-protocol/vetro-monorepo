@@ -80,7 +80,7 @@ From `@vetro-protocol/morpho-blue-market/actions`:
   - `withdrawCollateral(walletClient, { address, amount, marketId, onBehalf, receiver })` — withdraws `amount` of `onBehalf`'s collateral to `receiver`.
 - Calldata encoders: each returns the calldata of one write without sending anything. They take `marketParams` instead of `address` and `marketId`.
   - `encodeBorrowAssets({ amount, marketParams, onBehalf, receiver })` — `borrow`.
-  - `encodeRepayAssets({ amount, marketParams, onBehalf })` — `repay`.
+  - `encodeRepayAssets({ amount | shares, marketParams, onBehalf })` — `repay`. Give exactly one: `amount` repays assets, and `shares` repays borrow shares. Use all the borrow shares of a position to clear its debt with no dust.
   - `encodeSupplyCollateral({ amount, marketParams, onBehalf })` — `supplyCollateral`.
   - `encodeWithdrawCollateral({ amount, marketParams, onBehalf, receiver })` — `withdrawCollateral`.
 

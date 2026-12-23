@@ -3,6 +3,8 @@ import {
   type Hash,
   type TransactionReceipt,
   type WalletClient,
+  decodeFunctionData,
+  getAddress,
   zeroAddress,
   zeroHash,
 } from "viem";
@@ -15,7 +17,11 @@ import { sepolia } from "viem/chains";
 import { allowance, approve } from "viem-erc20/actions";
 import { describe, expect, it, vi } from "vitest";
 
-import { repayAssets } from "../../src/actions/wallet/repayAssets.ts";
+import { morphoBlueAbi } from "../../src/abi/morphoBlueAbi.ts";
+import {
+  encodeRepayAssets,
+  repayAssets,
+} from "../../src/actions/wallet/repayAssets.ts";
 
 vi.mock("viem/actions", () => ({
   readContract: vi.fn(),
@@ -657,5 +663,48 @@ describe("repayAssets", function () {
       expect.any(Error),
     );
     expect(onSettled).toHaveBeenCalledOnce();
+  });
+});
+
+describe("encodeRepayAssets", function () {
+  const marketParams = {
+    collateralToken: getAddress("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+    irm: getAddress("0xdddddddddddddddddddddddddddddddddddddddd"),
+    lltv: 860000000000000000n,
+    loanToken: getAddress("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+    oracle: getAddress("0xcccccccccccccccccccccccccccccccccccccccc"),
+  };
+  const { onBehalf } = validParameters;
+
+  it("encodes a repay by assets", function () {
+    const data = encodeRepayAssets({ amount: 1234n, marketParams, onBehalf });
+
+    expect(decodeFunctionData({ abi: morphoBlueAbi, data })).toEqual({
+      args: [marketParams, 1234n, 0n, onBehalf, "0x"],
+      functionName: "repay",
+    });
+  });
+
+  it("encodes a repay by shares", function () {
+    const data = encodeRepayAssets({ marketParams, onBehalf, shares: 5678n });
+
+    expect(decodeFunctionData({ abi: morphoBlueAbi, data })).toEqual({
+      args: [marketParams, 0n, 5678n, onBehalf, "0x"],
+      functionName: "repay",
+    });
+  });
+
+  it("throws when both amount and shares are given", function () {
+    expect(() =>
+      // @ts-expect-error - Testing invalid input
+      encodeRepayAssets({ amount: 1234n, marketParams, onBehalf, shares: 1n }),
+    ).toThrow("Exactly one of amount or shares must be provided");
+  });
+
+  it("throws when neither amount nor shares is given", function () {
+    expect(() =>
+      // @ts-expect-error - Testing invalid input
+      encodeRepayAssets({ marketParams, onBehalf }),
+    ).toThrow("Exactly one of amount or shares must be provided");
   });
 });
