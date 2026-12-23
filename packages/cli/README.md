@@ -346,4 +346,4 @@ vetro-cli borrow position --market hemiBTC/VUSD --account 0xAgent         # with
 vetro-cli borrow withdraw-collateral --market hemiBTC/VUSD --amount 0.1 --account 0xAgent --receiver 0xAgent   # sign + broadcast
 ```
 
-To withdraw all the collateral, first repay the whole debt with `repay --all`.
+To withdraw all the collateral of a position with debt, first repay the whole debt with `repay --all`.
