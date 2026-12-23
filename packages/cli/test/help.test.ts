@@ -16,6 +16,7 @@ describe("help", function () {
     ["borrow", "positions"],
     ["borrow", "repay"],
     ["borrow", "supply-collateral"],
+    ["borrow", "withdraw-collateral"],
     ["gateways"],
     ["swap"],
     ["swap", "mint"],

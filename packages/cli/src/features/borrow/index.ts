@@ -9,6 +9,7 @@ import { register as position } from "./commands/position.ts";
 import { register as positions } from "./commands/positions.ts";
 import { register as repay } from "./commands/repay.ts";
 import { register as supplyCollateral } from "./commands/supplyCollateral.ts";
+import { register as withdrawCollateral } from "./commands/withdrawCollateral.ts";
 
 const borrowCommands = [
   allowance,
@@ -20,6 +21,7 @@ const borrowCommands = [
   positions,
   repay,
   supplyCollateral,
+  withdrawCollateral,
 ];
 
 export function register(program: Command) {
