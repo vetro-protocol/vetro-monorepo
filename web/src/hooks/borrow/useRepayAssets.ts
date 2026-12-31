@@ -4,11 +4,15 @@ import { tokenBalanceQueryKey } from "@hemilabs/react-hooks/useTokenBalance";
 import { useUpdateNativeBalanceAfterReceipt } from "@hemilabs/react-hooks/useUpdateNativeBalanceAfterReceipt";
 import { type AccrualPosition, getChainAddresses } from "@morpho-org/blue-sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { RepayAssetsEvents } from "@vetro-protocol/morpho-blue-market";
+import {
+  morphoBlueAbi,
+  type RepayAssetsEvents,
+} from "@vetro-protocol/morpho-blue-market";
 import { repayAssets } from "@vetro-protocol/morpho-blue-market/actions";
 import type { EventEmitter } from "events";
 import { mainnet } from "networks/mainnet";
-import type { Hash } from "viem";
+import { getEffectiveRepaymentAssets, repayCachedPosition } from "utils/repay";
+import { parseEventLogs, type Hash } from "viem";
 import { useAccount } from "wagmi";
 
 import { useEthereumWalletClient } from "../useEthereumWalletClient";
@@ -19,13 +23,17 @@ import { morphoMarketOptions, morphoMarketQueryKey } from "./useMorphoMarket";
 import { positionInfoQueryKey } from "./usePositionInfo";
 
 export const useRepayAssets = function ({
+  approveAmount,
   marketId,
   onEmitter,
   repayAmount,
+  repayShares,
 }: {
+  approveAmount?: bigint;
   marketId: Hash;
   onEmitter?: (emitter: EventEmitter<RepayAssetsEvents>) => void;
   repayAmount: bigint;
+  repayShares?: bigint;
 }) {
   const { address: account } = useAccount();
   const { data: walletClient } = useEthereumWalletClient();
@@ -73,12 +81,30 @@ export const useRepayAssets = function ({
         marketId,
       });
 
-      const { emitter, promise } = repayAssets(walletClient!, {
-        address: morphoAddress,
-        amount: repayAmount,
-        marketId,
-        onBehalf: account,
-      });
+      let repayParams;
+      if (repayShares === undefined) {
+        repayParams = {
+          address: morphoAddress,
+          amount: repayAmount,
+          approveAmount,
+          marketId,
+          onBehalf: account,
+        };
+      } else {
+        if (approveAmount === undefined) {
+          throw new Error("Approve amount is required for share repayment");
+        }
+
+        repayParams = {
+          address: morphoAddress,
+          approveAmount,
+          marketId,
+          onBehalf: account,
+          shares: repayShares,
+        };
+      }
+
+      const { emitter, promise } = repayAssets(walletClient!, repayParams);
 
       onEmitter?.(emitter);
 
@@ -94,30 +120,53 @@ export const useRepayAssets = function ({
       });
       emitter.on("repay-assets-transaction-succeeded", function (receipt) {
         updateNativeBalanceAfterReceipt(receipt);
+
+        const events = parseEventLogs({
+          abi: morphoBlueAbi,
+          eventName: "Repay",
+          logs: receipt.logs,
+        });
+        const repaymentEvent = events[0]?.args;
+        const repayment = repaymentEvent ?? {
+          assets: repayAmount,
+          shares: repayShares ?? 0n,
+        };
+
         // Decrease loan token balance
         queryClient.setQueryData(loanBalanceKey, (old?: bigint) =>
-          old !== undefined ? old - repayAmount : old,
+          old !== undefined ? old - repayment.assets : old,
         );
         // Update position's borrow
-        queryClient.setQueryData(
-          positionInfoKey,
-          (old: AccrualPosition | undefined) =>
-            old?.repay(repayAmount, 0n).position,
-        );
+        if (repaymentEvent) {
+          queryClient.setQueryData(
+            positionInfoKey,
+            (old: AccrualPosition | undefined) =>
+              repayCachedPosition(old, repaymentEvent.shares),
+          );
+        }
         // Update market's liquidity and total borrow
         queryClient.setQueryData(
           marketDataQueryKey({
             chainId: mainnet.id,
             marketId,
           }),
-          (old: MarketData | undefined) =>
-            old
-              ? {
-                  ...old,
-                  liquidity: old.liquidity + repayAmount,
-                  totalBorrowAssets: old.totalBorrowAssets - repayAmount,
-                }
-              : old,
+          function (old: MarketData | undefined) {
+            if (old === undefined) {
+              return old;
+            }
+
+            const effectiveRepaymentAssets = getEffectiveRepaymentAssets({
+              assets: repayment.assets,
+              totalBorrowAssets: old.totalBorrowAssets,
+            });
+
+            return {
+              ...old,
+              liquidity: old.liquidity + effectiveRepaymentAssets,
+              totalBorrowAssets:
+                old.totalBorrowAssets - effectiveRepaymentAssets,
+            };
+          },
         );
       });
 
